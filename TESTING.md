@@ -16,6 +16,7 @@ example), so the nested session is part of the gate set.
 | build + unit tests | `docker exec -w shell toolbox make all` | exit 0, tests pass |
 | shortcut list | `bash tools/shortcuts_dump.sh` | 4 PASS lines, exit 0 |
 | dialogs headless | `bash tools/dialog_smoke.sh` | 3 PASS lines, exit 0 |
+| shortcut layout | `EXT_DIR=_build timeout 40 gjs -m tools/layout_probe.js` | `RESULT: PASS (35 rows)` |
 | nested session | see below | extension ACTIVE, zero pop-shell error lines |
 | live journal | `journalctl --user --since "1 hour ago" \| grep pop-shell@system76.com` | no warning lines |
 

@@ -64,8 +64,9 @@ Direction keys are `Left/h`, `Down/j`, `Up/k`, `Right/l` (also on the numpad).
 
 Defaults live in `schemas/org.gnome.shell.extensions.pop-shell.gschema.xml` and appear in
 the keyboard panels of GNOME Settings through the category files in `keybindings/`. The pop
-shell button in the top bar has a "Keyboard Shortcuts" entry that lists the current bindings
-of every action, including the ones you changed yourself.
+shell button in the top bar has a "Keyboard Shortcuts" entry that lists the current binding of
+every action, including the ones you changed yourself; bindings that share their modifiers are
+shown on one line, for example `Ctrl + Super: Down, Num Down, j`.
 
 ## Settings
 
