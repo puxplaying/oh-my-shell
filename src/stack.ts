@@ -4,9 +4,11 @@ import type { ShellWindow } from './window.js';
 
 import * as Ecs from './ecs.js';
 import * as a from './arena.js';
+import * as lib from './lib.js';
 import * as utils from './utils.js';
 
 const Arena = a.Arena;
+import type Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -46,7 +48,7 @@ const ContainerButton = GObject.registerClass(
         Signals: { activate: {} },
     },
     class ImageButton extends St.Button {
-        _init(icon: St.Icon) {
+        override _init(icon: St.Icon) {
             super._init({
                 child: icon,
                 x_expand: true,
@@ -65,7 +67,9 @@ const TabButton = GObject.registerClass(
         Signals: { activate: {} },
     },
     class TabButton extends St.Button {
-        _init(window: ShellWindow) {
+        private _title: St.Label;
+
+        override _init(window: ShellWindow) {
             const icon = window.icon(window.ext, 24);
             icon.set_x_align(Clutter.ActorAlign.START);
 
@@ -230,7 +234,7 @@ export class Stack {
             let name;
 
             this.window_exec(id, component.entity, (window) => {
-                const actor = window.meta.get_compositor_private();
+                const actor = lib.window_actor(window.meta);
 
                 if (Ecs.entity_eq(entity, component.entity)) {
                     this.active_id = id;
@@ -373,7 +377,7 @@ export class Stack {
         const window = this.ext.windows.get(c.entity);
         if (window) {
             for (const s of c.signals) window.meta.disconnect(s);
-            if (this.workspace === this.ext.active_workspace()) window.meta.get_compositor_private()?.show();
+            if (this.workspace === this.ext.active_workspace()) lib.window_actor(window.meta)?.show();
         }
 
         c.signals = [];
@@ -410,7 +414,7 @@ export class Stack {
             if (this.workspace === this.ext.active_workspace()) {
                 const win = this.ext.windows.get(c.entity);
                 if (win) {
-                    win.meta.get_compositor_private()?.show();
+                    lib.window_actor(win.meta)?.show();
                     win.stack = null;
                 }
             }
@@ -434,7 +438,7 @@ export class Stack {
             if (Ecs.entity_eq(this.ext.grab_op.entity, this.active)) {
                 if (this.widgets) {
                     const parent = this.widgets.tabs.get_parent();
-                    const actor = this.active_meta()?.get_compositor_private();
+                    const actor = lib.window_actor(this.active_meta());
                     if (actor && parent) {
                         parent.set_child_below_sibling(this.widgets.tabs, actor);
                     }
@@ -523,7 +527,7 @@ export class Stack {
     replace(window: ShellWindow) {
         if (!this.widgets) return;
         const c = this.tabs[this.active_id],
-            actor = window.meta.get_compositor_private();
+            actor = lib.window_actor(window.meta);
         if (c && actor) {
             this.tab_disconnect(c);
 
@@ -547,7 +551,7 @@ export class Stack {
         const window = this.ext.windows.get(this.active);
         if (!window) return;
 
-        const actor = window.meta.get_compositor_private();
+        const actor = lib.window_actor(window.meta);
         if (!actor) {
             this.active_disconnect();
             return;
@@ -664,7 +668,7 @@ export class Stack {
         c.button_signal = widget.connect('clicked', () => {
             this.activate(entity);
             this.window_exec(comp, entity, (window) => {
-                const actor = window.meta.get_compositor_private();
+                const actor = lib.window_actor(window.meta);
                 if (actor) {
                     actor.show();
                     window.activate(false);
@@ -709,7 +713,7 @@ export class Stack {
 
     private actor_exec(comp: number, entity: Entity, func: (window: Clutter.Actor) => void) {
         this.window_exec(comp, entity, (window) => {
-            func(window.meta.get_compositor_private() as Clutter.Actor);
+            func(lib.window_actor(window.meta));
         });
     }
 

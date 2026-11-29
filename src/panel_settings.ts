@@ -14,7 +14,6 @@ import {
 } from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { Button } from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import GLib from 'gi://GLib';
-import { spawn } from 'resource:///org/gnome/shell/misc/util.js';
 import { get_current_path } from './paths.js';
 // import * as Settings from './settings.js';
 
@@ -23,7 +22,6 @@ export class Indicator {
     appearances: any;
 
     toggle_tiled: any;
-    toggle_titles: null | any;
     toggle_active: any;
     border_radius: any;
 
@@ -87,11 +85,6 @@ export class Indicator {
         bm.addMenuItem(settings_button(bm));
         bm.addMenuItem(menu_separator(''));
 
-        if (!Utils.is_wayland()) {
-            this.toggle_titles = show_title(ext);
-            bm.addMenuItem(this.toggle_titles);
-        }
-
         bm.addMenuItem(this.toggle_active);
         bm.addMenuItem(this.border_radius);
 
@@ -110,15 +103,16 @@ function menu_separator(text: any): any {
     return new PopupSeparatorMenuItem(text);
 }
 
+/** Runs a program without waiting for it. */
+function launch(argv: Array<string>): void {
+    Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+}
+
 function settings_button(menu: any): any {
     let item = new PopupMenuItem(_('View All'));
     item.connect('activate', () => {
-        let path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
-        if (path) {
-            spawn([path]);
-        } else {
-            spawn(['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
-        }
+        const path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
+        launch(path ? [path] : ['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
 
         menu.close();
     });
@@ -144,10 +138,7 @@ function floating_window_exceptions(ext: Ext, menu: any): any {
     base.connect('activate', () => {
         ext.exception_dialog();
 
-        GLib.timeout_add(GLib.PRIORITY_LOW, 300, () => {
-            menu.close();
-            return false;
-        });
+        GLib.timeout_add_once(GLib.PRIORITY_LOW, 300, () => menu.close());
     });
 
     return base;
@@ -160,12 +151,8 @@ function shortcuts(menu: any): any {
     let item = new PopupBaseMenuItem();
     item.add_child(widget);
     item.connect('activate', () => {
-        let path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
-        if (path) {
-            spawn([path]);
-        } else {
-            spawn(['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
-        }
+        const path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
+        launch(path ? [path] : ['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
 
         menu.close();
     });
@@ -300,14 +287,6 @@ function parse_number(text: string): number {
     return number;
 }
 
-function show_title(ext: Ext): any {
-    const t = toggle(_('Show Window Titles'), ext.settings.show_title(), (toggle: any) => {
-        ext.settings.set_show_title(toggle.state);
-    });
-
-    return t;
-}
-
 function toggle(desc: string, active: boolean, connect: (toggle: any, state: boolean) => void): any {
     let toggle = new PopupSwitchMenuItem(desc, active);
 
@@ -342,7 +321,7 @@ function color_selector(ext: Ext, menu: any) {
     color_button.label = '           '; // blank for now
     color_button.set_style(`background-color: ${selected_color}; border: 2px solid lightgray; border-radius: 2px`);
 
-    settings.ext.connect('changed', (_, key) => {
+    settings.ext.connect('changed', (_source: Gio.Settings, key: string) => {
         if (key === 'hint-color-rgba') {
             let color_value = settings.hint_color_rgba();
             color_button.set_style(`background-color: ${color_value}; border: 2px solid lightgray; border-radius: 2px`);
@@ -356,18 +335,15 @@ function color_selector(ext: Ext, menu: any) {
     color_selector_item.label.set_y_align(Clutter.ActorAlign.CENTER);
 
     color_selector_item.add_child(color_button);
-    color_button.connect('button-press-event', () => {
-        let path = get_current_path() + '/color_dialog/main.js';
-        let resp = GLib.spawn_command_line_async(`gjs --module ${path}`);
-        if (!resp) {
-            return null;
+    color_button.connect('button-press-event', (_source: St.Button, _event: Clutter.Event) => {
+        const path = get_current_path() + '/color_dialog/main.js';
+        if (!GLib.spawn_command_line_async(`gjs --module ${path}`)) {
+            return false;
         }
 
-        // clean up and focus on the color dialog
-        GLib.timeout_add(GLib.PRIORITY_LOW, 300, () => {
-            menu.close();
-            return false;
-        });
+        // close the menu once the color dialog is up
+        GLib.timeout_add_once(GLib.PRIORITY_LOW, 300, () => menu.close());
+        return true;
     });
 
     return color_selector_item;

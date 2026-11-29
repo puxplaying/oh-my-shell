@@ -14,7 +14,7 @@ export function addMenu(
     menu.actor.hide();
     menu.actor.add_style_class_name('panel-menu');
 
-    widget.connect('button-press-event', (_widget: Clutter.Actor, event: Clutter.ButtonEvent) => {
+    widget.connect('button-press-event', (_widget: Clutter.Actor, event: Clutter.Event) => {
         if (event.get_button() === 3) {
             request(menu);
         }

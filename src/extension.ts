@@ -188,9 +188,9 @@ export class Ext extends Ecs.System<ExtEvent> {
     private workareas_update: null | SignalID = null;
 
     /** Record of misc. global objects and their attached signals */
-    private signals: Map<GObject.Object, Array<SignalID>> = new Map();
+    private signals: Map<object, Array<SignalID>> = new Map();
 
-    private size_requests: Map<GObject.Object, SignalID> = new Map();
+    private size_requests: Map<object, SignalID> = new Map();
 
     /** Stores windows that were focused on a workspace */
     private workspace_active: Map<number, null | Entity> = new Map();
@@ -445,7 +445,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     }
 
     /// Connects a callback signal to a GObject, and records the signal.
-    connect(object: GObject.Object, property: string, callback: (...args: any) => boolean | void): SignalID {
+    connect(object: object, property: string, callback: (...args: any) => boolean | void): SignalID {
         const signal = (object as unknown as SignalSource).connect(property, callback);
         const entry = this.signals.get(object);
         if (entry) {
@@ -1502,7 +1502,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                     const half_height = area.height / 2;
 
                     let new_area: [number, number, number, number] =
-                        orientation === Lib.Orientation.HORIZONTAL
+                        orientation === Clutter.Orientation.HORIZONTAL
                             ? swap
                                 ? [area.x, area.y, half_width, area.height]
                                 : [area.x + half_width, area.y, half_width, area.height]
@@ -2564,7 +2564,7 @@ export class Ext extends Ecs.System<ExtEvent> {
             };
 
             if (this.auto_tiler && !win.meta.minimized && win.is_tilable(this)) {
-                let id = actor.connect('first-frame', () => {
+                let id = (actor as unknown as SignalSource).connect('first-frame', () => {
                     this.auto_tiler?.auto_tile(this, win, this.init);
                     grab_focus();
                     actor.disconnect(id);

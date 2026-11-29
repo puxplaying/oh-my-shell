@@ -1,3 +1,5 @@
+import Clutter from 'gi://Clutter';
+
 import * as ecs from './ecs.js';
 import * as lib from './lib.js';
 import * as log from './log.js';
@@ -87,8 +89,8 @@ export class AutoTiler {
         a_win.stack = b_stack;
         b_win.stack = a_stack;
 
-        a_win.meta.get_compositor_private()?.show();
-        b_win.meta.get_compositor_private()?.show();
+        lib.window_actor(a_win.meta)?.show();
+        lib.window_actor(b_win.meta)?.show();
 
         this.tile(ext, a_fork, a_fork.area);
         this.tile(ext, b_fork, b_fork.area);
@@ -341,7 +343,7 @@ export class AutoTiler {
      * - If the window is dropped onto a window, tile onto it
      * - If no window is present, tile onto the monitor
      */
-    on_drop(ext: Ext, win: ShellWindow, via_overview: boolean = false) {
+    on_drop(ext: Ext, win: ShellWindow, via_overview: boolean = false): boolean {
         const [cursor, monitor] = ext.cursor_status();
         const workspace = ext.active_workspace();
 
@@ -361,7 +363,7 @@ export class AutoTiler {
         if (via_overview) {
             this.detach_window(ext, win.entity);
             attach_mon();
-            return;
+            return false;
         }
 
         let attach_to = null;
@@ -373,7 +375,7 @@ export class AutoTiler {
         }
 
         const fork = this.get_parent_fork(win.entity);
-        if (!fork) return;
+        if (!fork) return false;
 
         const windowless = this.largest_on_workspace(ext, monitor, workspace) === null;
 
@@ -398,6 +400,8 @@ export class AutoTiler {
             this.detach_window(ext, win.entity);
             attach_mon();
         }
+
+        return false;
     }
 
     place_or_stack(ext: Ext, win: ShellWindow, attach_to: ShellWindow, cursor: Rectangle): boolean {
@@ -417,7 +421,7 @@ export class AutoTiler {
         const matching_stack = win.stack !== null && win.stack === attach_to.stack;
         const { Left, Up, Right, Down } = tiling.Direction;
 
-        const swap = (o: lib.Orientation, d: tiling.Direction) => {
+        const swap = (o: Clutter.Orientation, d: tiling.Direction) => {
             fork.set_orientation(o);
             const is_left = fork.left.is_window(win.entity);
             const swap = (is_left && (d == Right || d == Down)) || (!is_left && (d == Left || d == Up));
@@ -431,7 +435,7 @@ export class AutoTiler {
 
         if (placement) {
             const direction =
-                placement.orientation === lib.Orientation.HORIZONTAL
+                placement.orientation === Clutter.Orientation.HORIZONTAL
                     ? placement.swap
                         ? Left
                         : Right
@@ -579,7 +583,7 @@ export class AutoTiler {
             win.smart_gapped = false;
 
             if (container.workspace === ext.active_workspace()) {
-                win.meta.get_compositor_private()?.show();
+                lib.window_actor(win.meta)?.show();
             }
 
             const win_node = node.Node.window(win.entity);
@@ -782,11 +786,11 @@ export class AutoTiler {
  */
 export function cursor_placement(ext: Ext, area: Rectangular, cursor: Rectangular): null | MoveByCursor {
     const { LEFT, RIGHT, TOP, BOTTOM } = geom.Side;
-    const { HORIZONTAL, VERTICAL } = lib.Orientation;
+    const { HORIZONTAL, VERTICAL } = Clutter.Orientation;
 
     const [, side] = geom.nearest_side(ext, [cursor.x, cursor.y], area);
 
-    let res: null | [lib.Orientation, boolean] =
+    let res: null | [Clutter.Orientation, boolean] =
         side === LEFT
             ? [HORIZONTAL, true]
             : side === RIGHT

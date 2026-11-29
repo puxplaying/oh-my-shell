@@ -17,6 +17,8 @@ import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
 const app_sys = Shell.AppSystem.get_default();
 
 const Clipboard = St.Clipboard.get_default();
@@ -24,7 +26,7 @@ const CLIPBOARD_TYPE = St.ClipboardType.CLIPBOARD;
 
 interface SearchOption {
     result: JsonIPC.SearchResult;
-    menu: St.Widget;
+    menu: PopupMenu.PopupMenu;
 }
 
 export class Launcher extends search.Search {
@@ -180,13 +182,13 @@ export class Launcher extends search.Search {
 
             const option = this.options.get(id);
             if (option) {
-                (option.menu as any).removeAll();
+                option.menu.removeAll();
                 for (const opt of options) {
                     context.addContext(option.menu, opt.name, () => {
                         this.service?.activate_context(id, opt.id);
                     });
 
-                    (option.menu as any).toggle();
+                    option.menu.toggle();
                 }
             } else {
                 log.error(`did not find id: ${id}`);

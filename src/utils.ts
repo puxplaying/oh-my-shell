@@ -83,32 +83,6 @@ export function is_dark(color: string): boolean {
 }
 
 /** Utility function for running a process in the background and fetching its standard output as a string. */
-export function async_process(argv: Array<string>, input = null, cancellable: null | any = null): Promise<string> {
-    let flags = Gio.SubprocessFlags.STDOUT_PIPE;
-
-    if (input !== null) flags |= Gio.SubprocessFlags.STDIN_PIPE;
-
-    let proc = new Gio.Subprocess({ argv, flags });
-    proc.init(cancellable);
-
-    proc.wait_async(null, (source: any, res: any) => {
-        source.wait_finish(res);
-        if (cancellable !== null) {
-            cancellable.cancel();
-        }
-    });
-
-    return new Promise((resolve, reject) => {
-        proc.communicate_utf8_async(input, cancellable, (proc: any, res: any) => {
-            try {
-                let bytes = proc.communicate_utf8_finish(res)[1];
-                resolve(bytes.toString());
-            } catch (e) {
-                reject(e);
-            }
-        });
-    });
-}
 
 export type AsyncIPC = {
     child: any;
@@ -170,16 +144,3 @@ export function map_eq<K, V>(map1: Map<K, V>, map2: Map<K, V>) {
     return true;
 }
 
-export function os_release(): null | string {
-    const [ok, bytes] = GLib.file_get_contents('/etc/os-release');
-    if (!ok) return null;
-
-    const contents: string = bytes_to_string(bytes);
-    for (const line of contents.split('\n')) {
-        if (line.startsWith('VERSION_ID')) {
-            return line.split('"')[1];
-        }
-    }
-
-    return null;
-}

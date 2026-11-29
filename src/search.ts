@@ -90,8 +90,8 @@ export class Search {
         this.entry.set_hint_text("  Type to search apps, or type '?' for more options.");
 
         this.text = this.entry.get_clutter_text();
-        (this.text as any).set_use_markup(true);
-        this.dialog.setInitialKeyFocus(this.text);
+        this.text.set_use_markup(true);
+        this.dialog.setInitialKeyFocus(this.text as unknown as St.Widget);
 
         let text_changed: null | number = null;
 
@@ -269,7 +269,7 @@ export class Search {
             return Clutter.EVENT_PROPAGATE;
         });
 
-        this.dialog.connect('closed', () => this.cancel());
+        (this.dialog as unknown as SignalSource).connect('closed', () => this.cancel());
     }
 
     cleanup() {
@@ -339,11 +339,11 @@ export class Search {
 
     reset() {
         this.clear();
-        this.text.set_text(null);
+        this.text.set_text('');
     }
 
     show() {
-        this.dialog.show_all();
+        this.dialog.show();
         this.clear();
         this.entry.grab_key_focus();
     }

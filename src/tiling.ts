@@ -1,4 +1,3 @@
-// import * as Ecs from './ecs.js';
 import * as GrabOp from './grab_op.js';
 import * as Lib from './lib.js';
 import * as Log from './log.js';
@@ -16,6 +15,7 @@ import type { NodeStack } from './node.js';
 import { AutoTiler } from './auto_tiler.js';
 import { Fork } from './fork.js';
 
+import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const { ShellWindow } = window;
@@ -261,9 +261,9 @@ export class Tiler {
             fork.set_area(rect);
         }
 
-        let orientation: Lib.Orientation, reverse: boolean;
+        let orientation: Clutter.Orientation, reverse: boolean;
 
-        const { HORIZONTAL, VERTICAL } = Lib.Orientation;
+        const { HORIZONTAL, VERTICAL } = Clutter.Orientation;
 
         switch (direction) {
             case Direction.Left:
@@ -352,7 +352,7 @@ export class Tiler {
         const forest = ext.auto_tiler.forest;
         const fentity = focused.entity;
 
-        const detach = (orient: Lib.Orientation, reverse: boolean) => {
+        const detach = (orient: Clutter.Orientation, reverse: boolean) => {
             if (!ext.auto_tiler) return;
             focused.stack = null;
 
@@ -385,9 +385,9 @@ export class Tiler {
             case Direction.Left:
                 if (force_detach) {
                     Node.stack_remove(forest, inner, fentity);
-                    detach(Lib.Orientation.HORIZONTAL, false);
+                    detach(Clutter.Orientation.HORIZONTAL, false);
                 } else if (!Node.stack_move_left(ext, forest, inner, fentity)) {
-                    detach(Lib.Orientation.HORIZONTAL, false);
+                    detach(Clutter.Orientation.HORIZONTAL, false);
                 }
 
                 ext.auto_tiler.update_stack(ext, inner);
@@ -396,9 +396,9 @@ export class Tiler {
             case Direction.Right:
                 if (force_detach) {
                     Node.stack_remove(forest, inner, fentity);
-                    detach(Lib.Orientation.HORIZONTAL, true);
+                    detach(Clutter.Orientation.HORIZONTAL, true);
                 } else if (!Node.stack_move_right(ext, forest, inner, fentity)) {
-                    detach(Lib.Orientation.HORIZONTAL, true);
+                    detach(Clutter.Orientation.HORIZONTAL, true);
                 }
 
                 ext.auto_tiler.update_stack(ext, inner);
@@ -406,12 +406,12 @@ export class Tiler {
 
             case Direction.Up:
                 Node.stack_remove(forest, inner, fentity);
-                detach(Lib.Orientation.VERTICAL, false);
+                detach(Clutter.Orientation.VERTICAL, false);
                 break;
 
             case Direction.Down:
                 Node.stack_remove(forest, inner, fentity);
-                detach(Lib.Orientation.VERTICAL, true);
+                detach(Clutter.Orientation.VERTICAL, true);
                 break;
         }
     }

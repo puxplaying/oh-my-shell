@@ -4,6 +4,8 @@ import type { Ext } from './extension.js';
 import type { Rectangle } from './rectangle.js';
 import type { Node } from './node.js';
 
+import Clutter from 'gi://Clutter';
+
 import * as Ecs from './ecs.js';
 import * as Lib from './lib.js';
 import * as node from './node.js';
@@ -31,7 +33,7 @@ export class Fork {
     prev_ratio: number = 0.5;
     monitor: number;
     minimum_ratio: number = 0.1;
-    orientation: Lib.Orientation = Lib.Orientation.HORIZONTAL;
+    orientation: Clutter.Orientation = Clutter.Orientation.HORIZONTAL;
 
     orientation_changed: boolean = false;
     is_toplevel: boolean = false;
@@ -48,14 +50,14 @@ export class Fork {
         area: Rectangle,
         workspace: WorkspaceID,
         monitor: MonitorID,
-        orient: Lib.Orientation,
+        orient: Clutter.Orientation,
     ) {
         this.on_primary_display = global.display.get_primary_monitor() === monitor;
         this.area = area;
         this.left = left;
         this.right = right;
         this.workspace = workspace;
-        this.length_left = orient === Lib.Orientation.HORIZONTAL ? this.area.width / 2 : this.area.height / 2;
+        this.length_left = orient === Clutter.Orientation.HORIZONTAL ? this.area.width / 2 : this.area.height / 2;
         this.prev_length_left = this.length_left;
         this.entity = entity;
         this.orientation = orient;
@@ -118,7 +120,7 @@ export class Fork {
 
     /** If this fork has a horizontal orientation */
     is_horizontal(): boolean {
-        return Lib.Orientation.HORIZONTAL == this.orientation;
+        return Clutter.Orientation.HORIZONTAL == this.orientation;
     }
 
     length(): number {
@@ -333,11 +335,11 @@ export class Fork {
 
     rebalance_orientation() {
         this.set_orientation(
-            this.area.height > this.area.width ? Lib.Orientation.VERTICAL : Lib.Orientation.HORIZONTAL,
+            this.area.height > this.area.width ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL,
         );
     }
 
-    set_orientation(o: Lib.Orientation) {
+    set_orientation(o: Clutter.Orientation) {
         if (o !== this.orientation) {
             this.orientation = o;
             this.orientation_changed = true;
@@ -356,7 +358,7 @@ export class Fork {
     /** Toggles the orientation of this fork */
     toggle_orientation() {
         this.orientation =
-            Lib.Orientation.HORIZONTAL === this.orientation ? Lib.Orientation.VERTICAL : Lib.Orientation.HORIZONTAL;
+            Clutter.Orientation.HORIZONTAL === this.orientation ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL;
 
         this.orientation_changed = true;
         if (this.n_toggled === 1) {

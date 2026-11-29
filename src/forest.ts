@@ -15,13 +15,14 @@ import type { Ext } from './extension.js';
 import { Stack } from './stack.js';
 
 const { Arena } = arena;
+import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 const { Movement } = movement;
 
 const { DOWN, UP, LEFT, RIGHT } = Movement;
 
 export interface MoveByCursor {
-    orientation: Lib.Orientation;
+    orientation: Clutter.Orientation;
     swap: boolean;
 }
 
@@ -338,7 +339,7 @@ export class Forest extends Ecs.World {
     }
 
     /** Creates a new fork entity in the world */
-    create_entity(): Entity {
+    override create_entity(): Entity {
         const entity = super.create_entity();
         this.string_reps.insert(entity, `${entity}`);
         return entity;
@@ -353,7 +354,7 @@ export class Forest extends Ecs.World {
         monitor: MonitorID,
     ): [Entity, Fork.Fork] {
         const entity = this.create_entity();
-        let orient = area.width > area.height ? Lib.Orientation.HORIZONTAL : Lib.Orientation.VERTICAL;
+        let orient = area.width > area.height ? Clutter.Orientation.HORIZONTAL : Clutter.Orientation.VERTICAL;
         let fork = new Fork.Fork(entity, left, right, area, workspace, monitor, orient);
         this.forks.insert(entity, fork);
         return [entity, fork];
@@ -371,7 +372,7 @@ export class Forest extends Ecs.World {
     }
 
     /** Deletes a fork entity from the world, performing any cleanup necessary */
-    delete_entity(entity: Entity) {
+    override delete_entity(entity: Entity) {
         const fork = this.forks.remove(entity);
         if (fork && fork.is_toplevel) {
             const id = this.string_reps.get(entity);
@@ -421,7 +422,7 @@ export class Forest extends Ecs.World {
                     fork.right = null;
                     if (parent) {
                         const pfork = this.reassign_child_to_parent(fork_entity, parent, fork.left);
-                        if (!pfork) return null;
+                        if (!pfork) return;
                         reflow_fork = [parent, pfork];
                     }
                 } else {
@@ -929,7 +930,7 @@ function move_window(ext: Ext, window: ShellWindow, rect: Rectangular, on_comple
         return;
     }
 
-    const actor = window.meta.get_compositor_private();
+    const actor = Lib.window_actor(window.meta);
 
     if (!actor) {
         log.warn(`Window(${window.entity}) does not have an actor, and therefore cannot be moved`);
