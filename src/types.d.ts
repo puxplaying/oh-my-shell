@@ -1,3 +1,14 @@
+/** Rectangle shape returned by the mutter geometry calls. */
+type Rectangular = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
+
+/** Handler id of a GObject signal connection. */
+type SignalID = number;
+
 /** The ID of a monitor in the display server. */
 type MonitorID = number;
 
