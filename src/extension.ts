@@ -562,7 +562,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                 try {
                     const [bytes] = stdout.read_line_finish(res);
                     if (bytes) {
-                        if (event_handler((imports.byteArray.toString(bytes) as string).trim())) {
+                        if (event_handler(utils.bytes_to_string(bytes).trim())) {
                             ipc.stdout.read_line_async(0, ipc.cancellable, generator);
                         }
                     }
@@ -1673,7 +1673,8 @@ export class Ext extends Ecs.System<ExtEvent> {
         let win = this.get_window(window);
         if (win) {
             const entity = win.entity;
-            actor.connect('destroy', () => {
+            // recorded, so disable() disconnects it before the actor can be torn down
+            this.connect(actor, 'destroy', () => {
                 if (win && win.border) {
                     win.border.destroy();
                     win.border = null;
