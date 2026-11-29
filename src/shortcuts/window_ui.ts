@@ -4,6 +4,15 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import { sections } from '../shortcut_table.js';
 
+/** Tab icons of the shortcut window; a missing name would render "image-missing". */
+export const PAGE_ICONS: Record<string, string> = {
+    Tiling: 'view-dual-symbolic',
+    'Navigate windows': 'input-keyboard-symbolic',
+    'Move, resize, and swap windows': 'object-flip-horizontal-symbolic',
+};
+
+export const FALLBACK_ICON = 'preferences-desktop-keyboard-shortcuts-symbolic';
+
 export interface ShortcutUi {
     window: Adw.PreferencesWindow;
     /** the accelerator labels and their rows in table order; the layout probe reads these */
@@ -27,7 +36,11 @@ export function build_shortcuts_ui(application: Adw.Application, settings: Gio.S
     const rows: Adw.ActionRow[] = [];
 
     for (const section of all) {
-        const page = new Adw.PreferencesPage({ title: section.title, name: section.title });
+        const page = new Adw.PreferencesPage({
+            title: section.title,
+            name: section.title,
+            icon_name: PAGE_ICONS[section.title] ?? FALLBACK_ICON,
+        });
         const group = new Adw.PreferencesGroup();
 
         for (const row of section.rows) {

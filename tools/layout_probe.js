@@ -4,12 +4,13 @@
 import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
 
 const dir = GLib.getenv('EXT_DIR');
 if (!dir) throw new Error('EXT_DIR not set');
 
-const { build_shortcuts_ui } = await import(`file://${dir}/shortcuts/window_ui.js`);
+const { build_shortcuts_ui, PAGE_ICONS, FALLBACK_ICON } = await import(`file://${dir}/shortcuts/window_ui.js`);
 const { sections } = await import(`file://${dir}/shortcut_table.js`);
 
 const settings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.pop-shell' });
@@ -69,7 +70,23 @@ function measure_page(window, labels, actions, rows, title, done) {
         const worst = Math.max(...needs.map((need) => need.title + need.value));
         const row_width = Math.max(...actions.map((action) => action.get_width()));
 
-        const lines = [`PASS ${title}: widest text pair ${worst}px, rows allocated ${row_width}px`];
+        const icon_name = PAGE_ICONS[title] ?? FALLBACK_ICON;
+        const paintable = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).lookup_icon(
+            icon_name,
+            [],
+            16,
+            1,
+            Gtk.TextDirection.LTR,
+            Gtk.IconLookupFlags.FORCE_SYMBOLIC,
+        );
+        const icon_file = paintable?.get_file?.()?.get_path() ?? 'not a file icon';
+
+        const lines = [
+            icon_file.includes('image-missing')
+                ? `FAIL ${title}: icon '${icon_name}' resolves to image-missing (${icon_file})`
+                : `PASS ${title}: icon '${icon_name}' -> ${icon_file}`,
+            `PASS ${title}: widest text pair ${worst}px, rows allocated ${row_width}px`,
+        ];
 
         rows.forEach((row, i) => {
             const label = labels[i];
