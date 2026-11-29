@@ -15,11 +15,14 @@ INSTALLNAME = $(UUID)
 
 sources = src/*.ts src/*/*.ts *.css metadata.json schemas/*.xml icons/*
 
-.PHONY: all help check compile clean install local-install uninstall zip-file enable disable debug listen
+.DEFAULT_GOAL := all
+
+.PHONY: all help check test compile clean install local-install uninstall zip-file enable disable debug listen
 
 define HELP
 make targets:
   check            Type-checks src against the GNOME introspection types.
+  test             Runs the unit tests of the shell-independent logic.
   compile          Builds the extension into _build/.
   zip-file         Compiles and produces an installable zip.
   local-install    Builds and installs into the user extension directory.
@@ -35,7 +38,11 @@ export HELP
 help:
 	@echo "$$HELP"
 
-all: check compile
+all: check test compile
+
+# Unit tests of the shell-independent logic (key handling, geometry decisions)
+test:
+	node --test tests/
 
 # The type check is the API gate: it fails on any mutter or St call that no
 # longer exists in the running GNOME version.

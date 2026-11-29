@@ -1,4 +1,5 @@
 import * as Lib from './lib.js';
+import { cycle_index, key_action } from './key_action.js';
 import * as rect from './rectangle.js';
 
 import type { JsonIPC } from './launcher_service.js';
@@ -119,120 +120,57 @@ export class Search {
             });
         });
 
-        this.text.connect('key-press-event', (_: any, event: any) => {
-            const key = Gdk.keyval_name(Gdk.keyval_to_upper(event.get_key_symbol()));
-            const ctrlKey = Boolean(event.get_state() & Clutter.ModifierType.CONTROL_MASK);
+        const key_controller = new Clutter.KeyController();
 
-            const is_down = (): boolean => {
-                return key === 'Down' || (ctrlKey && key === 'J') || (ctrlKey && key === 'N');
-            };
+        key_controller.connect('key-press', () => {
+            const keyval = key_controller.get_key()[1];
+            const key = Gdk.keyval_name(Gdk.keyval_to_upper(keyval)) ?? '';
+            const ctrl = Boolean(key_controller.get_state()[1] & Clutter.ModifierType.CONTROL_MASK);
+            const event = Clutter.get_current_event();
+            const repeat = event !== null && event.get_flags() !== Clutter.EventFlags.NONE;
 
-            const is_up = (): boolean => {
-                return key === 'Up' || key === 'ISO_Left_Tab' || (ctrlKey && key === 'K') || (ctrlKey && key === 'P');
-            };
-
-            // Up arrow or left tab was pressed
-            const up_arrow = () => {
-                if (0 < this.active_id) {
-                    this.select_id(this.active_id - 1);
-                } else if (this.active_id == 0) {
-                    this.select_id(this.widgets.length - 1);
-                }
-            };
-
-            // Down arrow or tab was pressed
-            const down_arrow = () => {
-                if (this.active_id + 1 < this.widgets.length) {
-                    this.select_id(this.active_id + 1);
-                } else if (this.active_id + 1 == this.widgets.length) {
-                    this.select_id(0);
-                }
-            };
-
-            // Delay key repeat events, and handle up/down arrow movements if on repeat.
-            if (event.get_flags() != Clutter.EventFlags.NONE) {
-                const now = global.get_current_time();
-
-                if (now - this.last_trigger < 100) {
-                    return;
-                }
-
-                this.last_trigger = now;
-
-                if (is_up()) {
-                    up_arrow();
-                    this.select(this.active_id);
-                } else if (is_down()) {
-                    down_arrow();
-                    this.select(this.active_id);
-                }
-
-                return;
+            const now = global.get_current_time();
+            if (repeat) {
+                // repeated keys are throttled so cycling does not run away
+                if (now - this.last_trigger < 100) return;
             }
+            this.last_trigger = now;
 
-            this.last_trigger = global.get_current_time();
+            const action = key_action(key, ctrl, repeat, Boolean(this.text.get_selection()));
 
-            if (key === 'Escape') {
-                // Escape key was pressed
-                this.reset();
-                this.close();
-                this.cancel();
-                return;
-            } else if (key === 'Tab') {
-                // Tab was pressed, check for tab completion
-                this.complete();
-                return;
-            }
-
-            if (is_up()) {
-                up_arrow();
-            } else if (is_down()) {
-                down_arrow();
-            } else if (ctrlKey && key === '1') {
-                this.activate_id(0);
-                return;
-            } else if (ctrlKey && key === '2') {
-                this.activate_id(1);
-                return;
-            } else if (ctrlKey && key === '3') {
-                this.activate_id(2);
-                return;
-            } else if (ctrlKey && key === '4') {
-                this.activate_id(3);
-                return;
-            } else if (ctrlKey && key === '5') {
-                this.activate_id(4);
-                return;
-            } else if (ctrlKey && key === '6') {
-                this.activate_id(5);
-                return;
-            } else if (ctrlKey && key === '7') {
-                this.activate_id(6);
-                return;
-            } else if (ctrlKey && key === '8') {
-                this.activate_id(7);
-                return;
-            } else if (ctrlKey && key === '9') {
-                this.activate_id(8);
-                return;
-            } else if (ctrlKey && key === 'Q') {
-                // Ctrl + Q shall quit the selected application
-                this.quit(this.active_id);
-                return;
-            } else if (key === 'Copy' || (ctrlKey && (key === 'C' || key === 'Insert'))) {
-                if ((this.text as any).get_selection()) {
-                    // If text entry has selected text, behave as normal
+            switch (action.kind) {
+                case 'escape':
+                    this.reset();
+                    this.close();
+                    this.cancel();
                     return;
-                } else {
-                    // If nothing is selected, copy the active option and close
+                case 'complete':
+                    this.complete();
+                    return;
+                case 'cycle':
+                    this.active_id = cycle_index(this.active_id, this.widgets.length, action.direction);
+                    break;
+                case 'activate':
+                    this.activate_id(action.index);
+                    return;
+                case 'quit':
+                    this.quit(this.active_id);
+                    return;
+                case 'copy':
                     this.copy(this.active_id);
                     this.close();
                     this.cancel();
-                }
+                    return;
+                case 'none':
+                    return;
+                case 'select':
+                    break;
             }
 
             this.select(this.active_id);
         });
+
+        this.text.add_action(key_controller);
 
         this.list = new St.BoxLayout({
             styleClass: 'pop-shell-search-list',
