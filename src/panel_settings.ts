@@ -109,8 +109,6 @@ function settings_button(ext: Ext, menu: any): any {
         ext.extension?.openPreferences();
     });
 
-    item.label.get_clutter_text().set_margin_left(12);
-
     return item;
 }
 
@@ -146,8 +144,6 @@ function shortcuts(menu: any): any {
         const path = get_current_path() + '/shortcuts/main.js';
         GLib.spawn_command_line_async(`gjs --module ${path}`);
     });
-
-    item.label.get_clutter_text().set_margin_left(12);
 
     return item;
 }
