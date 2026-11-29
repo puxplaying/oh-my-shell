@@ -39,20 +39,16 @@ const wom = global.workspace_manager;
 
 const Movement = movement.Movement;
 
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
+import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 import Shell from 'gi://Shell';
 import Meta from 'gi://Meta';
-// Try to import Mtk for newer GNOME versions, fallback to Meta for older versions
-let Mtk: any;
-try {
-    Mtk = imports.gi.Mtk;
-} catch (e) {
-    Mtk = null;
-}
 const { GlobalEvent, WindowEvent } = Events;
-const { cursor_rect, is_keyboard_op, is_resize_op, is_move_op } = Lib;
+const { cursor_rect, is_keyboard_op, is_resize_op, is_move_op, window_actor } = Lib;
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const {
     layoutManager,
@@ -64,23 +60,20 @@ const {
     sessionMode,
     windowAttentionHandler,
 } = Main;
+
+/** Session state that GNOME Shell exposes without declaring it. */
+const session = sessionMode as unknown as { isLocked: boolean };
+
 import { ScreenShield } from 'resource:///org/gnome/shell/ui/screenShield.js';
-import {
-    // AppSwitcher,
-    // AppIcon,
-    WindowSwitcherPopup,
-} from 'resource:///org/gnome/shell/ui/altTab.js';
-// import { SwitcherList } from 'resource:///org/gnome/shell/ui/switcherPopup.js';
+import { WindowSwitcherPopup } from 'resource:///org/gnome/shell/ui/altTab.js';
 import { Workspace } from 'resource:///org/gnome/shell/ui/workspace.js';
 import { WorkspaceThumbnail } from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
 import { WindowPreview } from 'resource:///org/gnome/shell/ui/windowPreview.js';
-import { PACKAGE_VERSION } from 'resource:///org/gnome/shell/misc/config.js';
 import * as Tags from './tags.js';
 import { get_current_path } from './paths.js';
 
 const STYLESHEET_PATHS = ['light', 'dark', 'highcontrast'].map(stylesheet_path);
 const STYLESHEETS = STYLESHEET_PATHS.map((path) => Gio.File.new_for_path(path));
-const GNOME_VERSION = PACKAGE_VERSION;
 
 enum Style {
     Light,
@@ -304,7 +297,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     }
 
     /** Executes an event on the system */
-    run(event: ExtEvent) {
+    override run(event: ExtEvent) {
         switch (event.tag) {
             /** Callback Event */
             case 1:
@@ -324,7 +317,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                     let movement = this.movements.remove(window.entity);
                     if (!movement) return;
 
-                    let actor = window.meta.get_compositor_private();
+                    const actor = window_actor(window.meta);
                     if (!actor) {
                         this.auto_tiler?.detach_window(this, window.entity);
                         return;
@@ -395,7 +388,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
             /** Window Create Event */
             case 3:
-                let actor = event.window.get_compositor_private();
+                const actor = window_actor(event.window);
                 if (!actor) return;
 
                 this.on_window_create(event.window, actor);
@@ -448,12 +441,12 @@ export class Ext extends Ecs.System<ExtEvent> {
 
     actor_of(entity: Entity): null | Clutter.Actor {
         const window = this.windows.get(entity);
-        return window ? window.meta.get_compositor_private() : null;
+        return window ? window_actor(window.meta) : null;
     }
 
     /// Connects a callback signal to a GObject, and records the signal.
     connect(object: GObject.Object, property: string, callback: (...args: any) => boolean | void): SignalID {
-        const signal = object.connect(property, callback);
+        const signal = (object as unknown as SignalSource).connect(property, callback);
         const entry = this.signals.get(object);
         if (entry) {
             entry.push(signal);
@@ -465,7 +458,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     }
 
     connect_meta(win: Window.ShellWindow, signal: string, callback: (...args: any[]) => void): number {
-        const id = win.meta.connect(signal, () => {
+        const id = (win.meta as unknown as SignalSource).connect(signal, () => {
             if (win.actor_exists()) callback();
         });
 
@@ -703,14 +696,12 @@ export class Ext extends Ecs.System<ExtEvent> {
         }
     }
 
-    stack_switch(apply: (stack: node.NodeStack) => boolean) {
+    stack_switch(apply: (stack: node.NodeStack) => boolean): boolean {
         const window = this.focus_window();
-        if (window) {
-            if (this.auto_tiler) {
-                const node = this.auto_tiler.find_stack(window.entity);
-                return node ? apply(node[1].inner as node.NodeStack) : false;
-            }
-        }
+        if (!window || !this.auto_tiler) return false;
+
+        const node = this.auto_tiler.find_stack(window.entity);
+        return node ? apply(node[1].inner as node.NodeStack) : false;
     }
 
     /// Fetches the window component from the entity associated with the metacity window metadata.
@@ -909,10 +900,10 @@ export class Ext extends Ecs.System<ExtEvent> {
             ) {
                 if (prev.rect().contains(win.rect())) {
                     if (prev.is_maximized()) {
-                        prev.meta.unmaximize(Meta.MaximizeFlags.BOTH);
+                        prev.meta.unmaximize();
                     }
                 } else if (prev.stack) {
-                    prev.meta.unmaximize(Meta.MaximizeFlags.BOTH);
+                    prev.meta.unmaximize();
                     this.auto_tiler.forest.stacks.get(prev.stack)?.restack();
                 }
             }
@@ -927,7 +918,6 @@ export class Ext extends Ecs.System<ExtEvent> {
                 `  name: ${win.name(this)},\n` +
                 `  rect: ${win.rect().fmt()},\n` +
                 `  workspace: ${win.workspace_id()},\n` +
-                `  xid: ${win.xid()},\n` +
                 `  stack: ${win.stack},\n`;
 
             if (this.auto_tiler) {
@@ -1034,7 +1024,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                     compare.is_maximized() &&
                     win.entity[0] !== compare.entity[0]
                 ) {
-                    compare.meta.unmaximize(Meta.MaximizeFlags.BOTH);
+                    compare.meta.unmaximize();
                 }
             }
         }
@@ -1258,9 +1248,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
             if (this.auto_tiler) {
                 if (this.is_floating(win)) {
-                    win.meta.unmaximize(Meta.MaximizeFlags.HORIZONTAL);
-                    win.meta.unmaximize(Meta.MaximizeFlags.VERTICAL);
-                    win.meta.unmaximize(Meta.MaximizeFlags.BOTH);
+                    win.meta.unmaximize();
                 }
 
                 this.register(Events.window_move(this, win, rect));
@@ -1268,7 +1256,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                 win.move(this, rect, () => { });
                 // if the resulting dimensions of rect == next
                 if (rect.width == next_area.width && rect.height == next_area.height) {
-                    win.meta.maximize(Meta.MaximizeFlags.BOTH);
+                    win.meta.maximize();
                 }
             }
         }
@@ -1302,7 +1290,7 @@ export class Ext extends Ecs.System<ExtEvent> {
         /** Move a window between workspaces */
         const workspace_move = (direction: Meta.MotionDirection) => {
             const ws = win.meta.get_workspace();
-            let neighbor = ws.get_neighbor(direction);
+            let neighbor: Meta.Workspace | null = ws.get_neighbor(direction);
 
             const last_window = (): boolean => {
                 const last = wom.get_n_workspaces() - 2 === ws.index() && ws.n_windows === 1;
@@ -1557,7 +1545,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     on_maximize(win: Window.ShellWindow) {
         if (win.is_maximized()) {
             // Raise maximized to top so stacks won't appear over them.
-            const actor = win.meta.get_compositor_private();
+            const actor = window_actor(win.meta);
             if (actor) global.window_group.set_child_above_sibling(actor, null);
 
             this.on_monitor_changed(win, (_cfrom, cto, workspace) => {
@@ -1668,24 +1656,6 @@ export class Ext extends Ecs.System<ExtEvent> {
     on_overview_shown() {
         this.exit_modes();
         this.unset_grab_op();
-    }
-
-    on_show_window_titles() {
-        const show_title = this.settings.show_title();
-
-        if (indicator) {
-            indicator.toggle_titles.setToggleState(show_title);
-        }
-
-        for (const window of this.windows.values()) {
-            if (window.is_client_decorated()) continue;
-
-            if (show_title) {
-                window.decoration_show(this);
-            } else {
-                window.decoration_hide(this);
-            }
-        }
     }
 
     on_smart_gap() {
@@ -1911,14 +1881,12 @@ export class Ext extends Ecs.System<ExtEvent> {
                     if (indicator) indicator.toggle_active.setToggleState(this.settings.active_hint());
 
                     this.show_border_on_focused();
+                    break;
                 case 'gap-inner':
                     this.on_gap_inner();
                     break;
                 case 'gap-outer':
                     this.on_gap_outer();
-                    break;
-                case 'show-title':
-                    this.on_show_window_titles();
                     break;
                 case 'smart-gaps':
                     this.on_smart_gap();
@@ -1945,10 +1913,10 @@ export class Ext extends Ecs.System<ExtEvent> {
 
         this.connect(sessionMode, 'updated', () => {
             if (indicator) {
-                indicator.button.visible = !sessionMode.isLocked;
+                indicator.button.visible = !session.isLocked;
             }
 
-            if (sessionMode.isLocked) {
+            if (session.isLocked) {
                 this.exit_modes();
             }
         });
@@ -1973,7 +1941,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                 // Disallow refocus if a modal window is active
                 if (Main.modalCount !== 0) {
                     const { actor } = Main.modalActorFocusStack[0];
-                    if (actor.style_class !== 'switcher-popup') {
+                    if ((actor as unknown as St.Widget).style_class !== 'switcher-popup') {
                         return;
                     }
                 }
@@ -2040,24 +2008,13 @@ export class Ext extends Ecs.System<ExtEvent> {
             this.register({ tag: 3, window });
         });
 
-        if (GNOME_VERSION?.startsWith('3.')) {
-            this.connect(display, 'grab-op-begin', (_, _display, win, op) => {
-                this.on_grab_start(win, op);
-            });
+        this.connect(display, 'grab-op-begin', (_display: Meta.Display, win: Meta.Window, op: number) => {
+            this.on_grab_start(win, op);
+        });
 
-            this.connect(display, 'grab-op-end', (_, _display, win, op) => {
-                this.register_fn(() => this.on_grab_end(win, op));
-            });
-        } else {
-            // GNOME 40 removed the first argument of the callback
-            this.connect(display, 'grab-op-begin', (_display, win, op) => {
-                this.on_grab_start(win, op);
-            });
-
-            this.connect(display, 'grab-op-end', (_display, win, op) => {
-                this.register_fn(() => this.on_grab_end(win, op));
-            });
-        }
+        this.connect(display, 'grab-op-end', (_display: Meta.Display, win: Meta.Window, op: number) => {
+            this.register_fn(() => this.on_grab_end(win, op));
+        });
 
         this.connect(overview, 'window-drag-begin', (_, win) => {
             this.on_grab_start(win, 1);
@@ -2254,7 +2211,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
         for (const window of this.windows.values()) {
             if (window.is_tilable(this)) {
-                let actor = window.meta.get_compositor_private();
+                const actor = window_actor(window.meta);
                 if (actor) {
                     if (!window.meta.minimized) {
                         tiler.auto_tile(this, window, true);
@@ -2302,7 +2259,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     update_display_configuration_before() { }
 
     update_display_configuration(workareas_only: boolean) {
-        if (!this.auto_tiler || sessionMode.isLocked) return;
+        if (!this.auto_tiler || session.isLocked) return;
 
         if (this.ignore_display_update) {
             this.ignore_display_update = false;
@@ -2564,7 +2521,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
         // If not found, create a new entity with a ShellWindow component.
         if (!entity) {
-            const actor = meta.get_compositor_private();
+            const actor = window_actor(meta);
             if (!actor) return null;
 
             let window_app: any, name: string;
@@ -2577,8 +2534,12 @@ export class Ext extends Ecs.System<ExtEvent> {
             }
 
             // Only permit normal, dialog, and modal dialogs
-            const window_type = (meta as any).get_window_type();
-            if (window_type !== 0 && window_type !== 3 && window_type !== 4) {
+            const window_type = meta.get_window_type();
+            if (
+                window_type !== Meta.WindowType.NORMAL &&
+                window_type !== Meta.WindowType.DIALOG &&
+                window_type !== Meta.WindowType.MODAL_DIALOG
+            ) {
                 return null;
             }
 
@@ -2628,10 +2589,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
     cursor_status(): [Rectangle, number] {
         const cursor = cursor_rect();
-        // Use Mtk.Rectangle if available (newer GNOME), otherwise fallback to Meta.Rectangle
-        const rect = Mtk ?
-            new Mtk.Rectangle({ x: cursor.x, y: cursor.y, width: 1, height: 1 }) :
-            new Meta.Rectangle({ x: cursor.x, y: cursor.y, width: 1, height: 1 });
+        const rect = new Mtk.Rectangle({ x: cursor.x, y: cursor.y, width: 1, height: 1 });
         const monitor = display.get_monitor_index_for_rect(rect);
         return [cursor, monitor];
     }
@@ -2677,7 +2635,7 @@ declare global {
 }
 
 export default class PopShellExtension extends Extension {
-    enable() {
+    override enable() {
         globalThis.popShellExtension = this;
         log.info('enable');
 
@@ -2718,11 +2676,11 @@ export default class PopShellExtension extends Extension {
             ext.auto_tile_on();
         }
     }
-    disable() {
+    override disable() {
         log.info('disable');
 
         if (ext) {
-            if (sessionMode.isLocked) {
+            if (session.isLocked) {
                 ext.was_locked = true;
                 return;
             }
@@ -2824,216 +2782,108 @@ function* iter_workspaces(manager: any): IterableIterator<[number, any]> {
     }
 }
 
-let default_isoverviewwindow_ws: any;
-let default_isoverviewwindow_ws_thumbnail: any;
-let default_init_appswitcher: any;
-let default_getwindowlist_windowswitcher: any;
-let default_getcaption_windowpreview: any;
-let default_getcaption_workspace: any;
+/** GNOME Shell leaves minimized-to-tray windows out of the overview and the
+ * window switcher, so these prototype methods are wrapped while the extension
+ * is enabled and restored on disable(). */
+interface OverviewWindowCheck {
+    _isOverviewWindow(window: Meta.Window): boolean;
+}
 
-/**
- * Decorates the default gnome-shell workspace/overview handling
- * of skip_task_bar. And have those window types included in pop-shell.
- * Should only be called on extension#enable()
- *
- * NOTE to future maintainer:
- * Skip taskbar has been left out by upstream for a reason. And the
- * Shell.WindowTracker seems to skip handling skip taskbar windows, so they are
- * null or undefined. GNOME 40+ and lower version checking should be done to
- * constantly support having them within pop-shell.
- *
- * Known skip taskbars ddterm, conky, guake, minimized to tray apps, etc.
- *
- * While minimize to tray are the target for this feature,
- * skip taskbars that float/and avail workspace all
- * need to added to config.ts as default floating
- *
- */
+interface ThumbnailWindowCheck {
+    _isOverviewWindow(clone: { get_meta_window(): Meta.Window }): boolean;
+}
+
+interface WindowPreviewCaption {
+    _getCaption(this: { metaWindow: Meta.Window }): string;
+}
+
+interface WindowListProvider {
+    _getWindowList(): Meta.Window[];
+    _settings: Gio.Settings;
+}
+
+let default_isoverviewwindow_ws: null | OverviewWindowCheck["_isOverviewWindow"] = null;
+let default_thumbnail_isoverviewwindow: null | ThumbnailWindowCheck["_isOverviewWindow"] = null;
+let default_getcaption_windowpreview: null | WindowPreviewCaption["_getCaption"] = null;
+let default_getwindowlist_windowswitcher: null | WindowListProvider["_getWindowList"] = null;
+
 function _show_skip_taskbar_windows(ext: Ext) {
-    // Handle the overview
+    const workspace_proto = Workspace.prototype as unknown as OverviewWindowCheck;
     if (!default_isoverviewwindow_ws) {
-        default_isoverviewwindow_ws = Workspace.prototype._isOverviewWindow;
-        Workspace.prototype._isOverviewWindow = function (win: any) {
-            let meta_win = win;
-            if (GNOME_VERSION?.startsWith('3.36')) meta_win = win.get_meta_window();
-            return is_valid_minimize_to_tray(meta_win, ext) || default_isoverviewwindow_ws(win);
+        default_isoverviewwindow_ws = workspace_proto._isOverviewWindow;
+        workspace_proto._isOverviewWindow = function (window: Meta.Window) {
+            return is_valid_minimize_to_tray(window, ext) || default_isoverviewwindow_ws!(window);
         };
     }
 
-    // Handle _getCaption errors
-    if (GNOME_VERSION?.startsWith('3.36')) {
-        // imports.ui.windowPreview is not in 3.36,
-        // _getCaption() is still in workspace.js
-        if (!default_getcaption_workspace) {
-            default_getcaption_workspace = Workspace.prototype._getCaption;
-            // 3.36 _getCaption
-            Workspace.prototype._getCaption = function () {
-                let metaWindow = this._windowClone.metaWindow;
-                if (metaWindow.title) return metaWindow.title;
+    const preview_proto = WindowPreview.prototype as unknown as WindowPreviewCaption;
+    if (!default_getcaption_windowpreview) {
+        default_getcaption_windowpreview = preview_proto._getCaption;
+        preview_proto._getCaption = function (this: { metaWindow: Meta.Window }) {
+            const meta_window = this.metaWindow;
+            if (meta_window.title) return meta_window.title;
 
-                let tracker = Shell.WindowTracker.get_default();
-                let app = tracker.get_window_app(metaWindow);
-                return app ? app.get_name() : '';
-            };
-        }
-    } else {
-        if (!default_getcaption_windowpreview) {
-            default_getcaption_windowpreview = WindowPreview.prototype._getCaption;
-            log.debug(`override workspace._getCaption`);
-            // 3.38 _getCaption
-            WindowPreview.prototype._getCaption = function () {
-                if (this.metaWindow.title) return this.metaWindow.title;
-
-                let tracker = Shell.WindowTracker.get_default();
-                let app = tracker.get_window_app(this.metaWindow);
-                return app ? app.get_name() : '';
-            };
-        }
-    }
-
-    // Handle the workspace thumbnail
-    if (!default_isoverviewwindow_ws_thumbnail) {
-        default_isoverviewwindow_ws_thumbnail = WorkspaceThumbnail.prototype._isOverviewWindow;
-        WorkspaceThumbnail.prototype._isOverviewWindow = function (win: any) {
-            let meta_win = win.get_meta_window();
-            return is_valid_minimize_to_tray(meta_win, ext) || default_isoverviewwindow_ws_thumbnail(win);
+            const app = Shell.WindowTracker.get_default().get_window_app(meta_window);
+            return app ? app.get_name() : '';
         };
     }
 
-    // let cfg = ext.conf;
+    const thumbnail_proto = WorkspaceThumbnail.prototype as unknown as ThumbnailWindowCheck;
+    if (!default_thumbnail_isoverviewwindow) {
+        default_thumbnail_isoverviewwindow = thumbnail_proto._isOverviewWindow;
+        thumbnail_proto._isOverviewWindow = function (clone: { get_meta_window(): Meta.Window }) {
+            const meta_win = clone.get_meta_window();
+            return is_valid_minimize_to_tray(meta_win, ext) || default_thumbnail_isoverviewwindow!(clone);
+        };
+    }
 
-    // Handle switch-applications
-    // if (!default_init_appswitcher) {
-    //   default_init_appswitcher = AppSwitcher.prototype._init;
-    //   // Do not use the Shell.AppSystem apps
-    //   AppSwitcher.prototype._init = function (_apps: any, altTabPopup: any) {
-    //     // Simulate super._init(true);
-    //     SwitcherList.prototype._init.call(this, true);
-    //     this.icons = [];
-    //     this._arrows = [];
-
-    //     let windowTracker = Shell.WindowTracker.get_default();
-    //     let settings = new Gio.Settings({ schema_id: 'org.gnome.shell.app-switcher' });
-
-    //     let workspace = null;
-    //     if (settings.get_boolean('current-workspace-only')) {
-    //       let workspaceManager = global.workspace_manager;
-    //       workspace = workspaceManager.get_active_workspace();
-    //     }
-
-    //     let allWindows = global.display.get_tab_list(Meta.TabList.NORMAL_ALL, workspace);
-    //     // Remove duplicate app names after including skip task bar windows too
-    //     // E.g. Extensions instance plus when opening an extensions prefs window
-    //     // Or Android windows when alt-tabbing (depends on where switch apps is bound)
-    //     let allWindowsWithSkipTaskBar = allWindows.filter((w, i, a) => {
-    //       let app: any = windowTracker.get_window_app(w);
-    //       return (
-    //         i ===
-    //         a.findIndex(wi => {
-    //           let w_app: any = windowTracker.get_window_app(wi);
-    //           return app && w_app ? app.get_name() === w_app.get_name() : false;
-    //         })
-    //       );
-    //     });
-
-    //     // This block collects the windows associated to an app icon
-    //     for (let i = 0; i < allWindowsWithSkipTaskBar.length; i++) {
-    //       let meta_win = allWindowsWithSkipTaskBar[i];
-    //       let show_skiptb = !cfg.skiptaskbar_shall_hide(meta_win);
-    //       if (meta_win.is_skip_taskbar() && !show_skiptb) continue;
-    //       let appIcon = new AppIcon(windowTracker.get_window_app(meta_win));
-    //       appIcon.cachedWindows = allWindows.filter(
-    //         w => windowTracker.get_window_app(w) === appIcon.app
-    //       );
-    //       if (appIcon.cachedWindows.length > 0) this._addIcon(appIcon);
-    //     }
-
-    //     this._curApp = -1;
-    //     this._altTabPopup = altTabPopup;
-    //     this._mouseTimeOutId = 0;
-
-    //     this.connect('destroy', this._onDestroy.bind(this));
-    //   };
-    // }
-
-    // Handle switch-windows
+    const switcher_proto = WindowSwitcherPopup.prototype as unknown as WindowListProvider;
     if (!default_getwindowlist_windowswitcher) {
-        default_getwindowlist_windowswitcher = WindowSwitcherPopup.prototype._getWindowList;
-        WindowSwitcherPopup.prototype._getWindowList = function () {
-            let workspace = null;
+        default_getwindowlist_windowswitcher = switcher_proto._getWindowList;
+        switcher_proto._getWindowList = function (this: WindowListProvider) {
+            let workspace: Meta.Workspace | null = null;
 
             if (this._settings.get_boolean('current-workspace-only')) {
-                let workspaceManager = global.workspace_manager;
-                workspace = workspaceManager.get_active_workspace();
+                workspace = global.workspace_manager.get_active_workspace();
             }
 
-            let windows = global.display.get_tab_list(Meta.TabList.NORMAL_ALL, workspace);
-            return windows
-                .map((w) => {
-                    let meta_win = w.is_attached_dialog() ? w.get_transient_for() : w;
-                    if (meta_win) {
-                        if (!meta_win.skip_taskbar || is_valid_minimize_to_tray(meta_win, ext)) {
-                            return meta_win;
-                        }
-                    }
-                    return null;
-                })
-                .filter((w, i, a) => w != null && a.indexOf(w) == i);
+            const candidates = global.display
+                .get_tab_list(Meta.TabList.NORMAL_ALL, workspace)
+                .map((w: Meta.Window) => (w.is_attached_dialog() ? w.get_transient_for() : w));
+
+            return candidates.filter(
+                (w: Meta.Window | null, i: number, all: Array<Meta.Window | null>): w is Meta.Window =>
+                    w !== null && all.indexOf(w) === i && (!w.skip_taskbar || is_valid_minimize_to_tray(w, ext)),
+            );
         };
     }
 }
 
-/**
- * This is the cleanup/restore of the decorator for skip_taskbar when pop-shell
- * is disabled.
- * Should only be called on extension#disable()
- *
- * Default functions should be checked if they exist,
- * especially when skip taskbar setting was left on during an update
- *
- */
+/** Restores the prototype methods that _show_skip_taskbar_windows() wrapped. */
 function _hide_skip_taskbar_windows() {
     if (default_isoverviewwindow_ws) {
-        Workspace.prototype._isOverviewWindow = default_isoverviewwindow_ws;
+        (Workspace.prototype as unknown as OverviewWindowCheck)._isOverviewWindow = default_isoverviewwindow_ws;
         default_isoverviewwindow_ws = null;
     }
 
-    if (GNOME_VERSION?.startsWith('3.36')) {
-        if (default_getcaption_workspace) {
-            Workspace.prototype._getCaption = default_getcaption_workspace;
-            default_getcaption_workspace = null;
-        }
-    } else {
-        if (default_getcaption_windowpreview) {
-            WindowPreview.prototype._getCaption = default_getcaption_windowpreview;
-            default_getcaption_windowpreview = null;
-        }
+    if (default_getcaption_windowpreview) {
+        (WindowPreview.prototype as unknown as WindowPreviewCaption)._getCaption = default_getcaption_windowpreview;
+        default_getcaption_windowpreview = null;
     }
 
-    if (default_isoverviewwindow_ws_thumbnail) {
-        WorkspaceThumbnail.prototype._isOverviewWindow = default_isoverviewwindow_ws_thumbnail;
-        default_isoverviewwindow_ws_thumbnail = null;
-    }
-
-    if (default_init_appswitcher) {
-        // AppSwitcher.prototype._init = default_init_appswitcher;
-        default_init_appswitcher = null;
+    if (default_thumbnail_isoverviewwindow) {
+        (WorkspaceThumbnail.prototype as unknown as ThumbnailWindowCheck)._isOverviewWindow =
+            default_thumbnail_isoverviewwindow;
+        default_thumbnail_isoverviewwindow = null;
     }
 
     if (default_getwindowlist_windowswitcher) {
-        WindowSwitcherPopup.prototype._getWindowList = default_getwindowlist_windowswitcher;
+        (WindowSwitcherPopup.prototype as unknown as WindowListProvider)._getWindowList =
+            default_getwindowlist_windowswitcher;
         default_getwindowlist_windowswitcher = null;
     }
 }
 
-/**
- * Moved skip task bar checking on this function/method
- * Synchronized with ShellTracker type checks and watch out for attached dialogs
- *
- * Thanks to Bananaman and upstream gnome-shell devs for the information
- *
- * https://github.com/pop-os/shell/issues/1251
- */
 function is_valid_minimize_to_tray(meta_win: Meta.Window, ext: Ext) {
     let cfg = ext.conf;
     let valid_min_to_tray = false;
