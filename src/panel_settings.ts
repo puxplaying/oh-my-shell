@@ -91,6 +91,7 @@ export class Indicator {
         bm.addMenuItem(color_selector(ext, bm));
 
         bm.addMenuItem(this.entry_gaps);
+
     }
 
     destroy() {
@@ -102,14 +103,22 @@ function menu_separator(text: any): any {
     return new PopupSeparatorMenuItem(text);
 }
 
+/** A plain row of the panel menu, built like the exception row so all rows share one edge. */
+function menu_row(label: string, activate: () => void): any {
+    let item = new PopupBaseMenuItem();
+    let text = new St.Label({ text: label });
+    text.set_x_expand(true);
+    item.add_child(text);
+    item.connect('activate', activate);
+
+    return item;
+}
+
 function settings_button(ext: Ext, menu: any): any {
-    let item = new PopupMenuItem(_('Preferences'));
-    item.connect('activate', () => {
+    return menu_row(_('Preferences'), () => {
         menu.close();
         ext.extension?.openPreferences();
     });
-
-    return item;
 }
 
 function floating_window_exceptions(ext: Ext, menu: any): any {
@@ -138,14 +147,11 @@ function floating_window_exceptions(ext: Ext, menu: any): any {
 }
 
 function shortcuts(menu: any): any {
-    let item = new PopupMenuItem(_('Keyboard Shortcuts'));
-    item.connect('activate', () => {
+    return menu_row(_('Keyboard Shortcuts'), () => {
         menu.close();
         const path = get_current_path() + '/shortcuts/main.js';
         GLib.spawn_command_line_async(`gjs --module ${path}`);
     });
-
-    return item;
 }
 
 function clamp(input: number, min = 0, max = 128): number {
