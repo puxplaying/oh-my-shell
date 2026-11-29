@@ -29,11 +29,6 @@ function tiling_page(ext: settings.ExtensionSettings): Adw.PreferencesPage {
             ext.set_stacking_with_mouse(v),
         ),
     );
-    behavior.add(
-        switch_row('Allow launcher over fullscreen windows', () => ext.fullscreen_launcher(), (v) =>
-            ext.set_fullscreen_launcher(v),
-        ),
-    );
     page.add(behavior);
 
     const gaps = new Adw.PreferencesGroup({ title: 'Gaps', description: 'Sizes in pixels' });

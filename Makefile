@@ -74,9 +74,9 @@ disable:
 
 local-install: compile install enable
 
-# Nested compositor, so the extension can be exercised without touching the session
-debug: local-install
-	dbus-run-session gnome-shell --devkit --wayland
+# Nested compositor with an isolated HOME, so the session settings stay untouched
+debug: compile
+	./scripts/nested_debug.sh
 
 listen:
 	journalctl -o cat -n 0 -f "$$(which gnome-shell)" | grep -v warning

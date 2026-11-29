@@ -28,7 +28,8 @@ env HOME=/tmp/popshell-nested XDG_RUNTIME_DIR=/tmp/popshell-nested/run \
 ```
 
 Exit 124/143 from the timeout is the expected end of the run. For a visible session use
-`make debug` (`gnome-shell --devkit --wayland`) instead of the headless form.
+`make debug`, which runs the devkit compositor in `shell/.nested` with its own HOME, so the
+panel menu and the dialogs can be clicked without touching the real session.
 
 ## Functional checklist
 
@@ -64,12 +65,16 @@ Use a real session with at least two displays, active hint on, and a few differe
 - [ ] Removing all windows from a middle workspace leaves the workspace count and tiling sane
 - [ ] Plugging or unplugging a display re-tiles without moving windows at random
 
-### Launcher overlay
+### Panel menu and shortcut list
 
-- [ ] `Super` + `/` opens; windows on other workspaces appear and selecting one switches
-- [ ] Application launch works; deleting the query restores the previous results
-- [ ] `t:` runs a command in a terminal, `:` in a shell, `=` evaluates a calculation
-- [ ] Right-click on a result shows its context menu
+- [ ] The pop shell button in the top bar opens a menu with: automatic tiling, floating
+      exceptions, keyboard shortcuts, preferences, active hint, radius, color, gaps
+- [ ] "Keyboard Shortcuts" opens an Adwaita window listing every action with its current
+      binding; an unbound action shows "not assigned"
+- [ ] Changing a binding in GNOME Settings changes the row in that window
+- [ ] "Preferences" opens the preferences window
+- [ ] The gap and radius entries: typing a number applies it, `Return`/arrow keys step the
+      value, and clicking the row does not close the menu
 
 ### Floating exceptions
 

@@ -16,7 +16,6 @@ GNOME **51 and newer** only (X11 paths and older-shell compatibility were remove
 
 - GNOME Shell >= 51, gjs, GNU Make
 - Node.js with npm (TypeScript and the `@girs/*-51` type packages from `node_modules`)
-- `pop-launcher` for the application launcher overlay, `fd` for its file search
 - GNOME's default shortcuts must be remapped for the Super-based bindings to reach the
   extension. A distribution package ships schema overrides for that; `make local-install`
   installs the extension itself, and the remapping you have to do in GNOME Settings.
@@ -60,17 +59,22 @@ Direction keys are `Left/h`, `Down/j`, `Up/k`, `Right/l` (also on the numpad).
 | Toggle stack orientation | `Super` + `o` |
 | Move window to next/previous workspace | `Super` + `Shift` + `Up/Down` |
 | Move window to another monitor | `Super` + `Shift` + `Left/Right` |
-| Launcher overlay | `Super` + `/` |
 
 Defaults live in `schemas/org.gnome.shell.extensions.pop-shell.gschema.xml` and appear in
-the keyboard panels of GNOME Settings through the category files in `keybindings/`.
+the keyboard panels of GNOME Settings through the category files in `keybindings/`. The pop
+shell button in the top bar has a "Keyboard Shortcuts" entry that lists the current bindings
+of every action, including the ones you changed yourself.
 
 ## Settings
 
 Gaps (inner/outer), max window width, smart gaps, snap to grid, stacking by drag,
-active hint and its radius and color, minimized-to-tray windows, launcher above
-fullscreen windows, mouse cursor follows focus, log level. Panel menu: the pop shell
-button in the top bar. Preferences window: `gnome-extensions prefs pop-shell@system76.com`.
+active hint and its radius and color, minimized-to-tray windows, mouse cursor follows focus,
+log level. Panel menu: automatic tiling, floating exceptions, keyboard shortcuts, preferences,
+active hint, border radius, gaps. Preferences window:
+`gnome-extensions prefs pop-shell@system76.com`.
+
+Starting applications is left to GNOME's own overview and app grid; this fork dropped the
+pop-launcher overlay.
 
 ## Testing
 

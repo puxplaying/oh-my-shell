@@ -1,6 +1,7 @@
 import type { Ext } from './extension.js';
 
 import Clutter from 'gi://Clutter';
+import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 
@@ -13,6 +14,7 @@ import {
 import { Button } from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import GLib from 'gi://GLib';
 import { get_current_path } from './paths.js';
+import { show_shortcuts } from './shortcuts_window.js';
 // import * as Settings from './settings.js';
 
 export class Indicator {
@@ -80,7 +82,7 @@ export class Indicator {
 
         bm.addMenuItem(menu_separator(''));
         bm.addMenuItem(shortcuts(bm));
-        bm.addMenuItem(settings_button(bm));
+        bm.addMenuItem(settings_button(ext, bm));
         bm.addMenuItem(menu_separator(''));
 
         bm.addMenuItem(this.toggle_active);
@@ -101,18 +103,11 @@ function menu_separator(text: any): any {
     return new PopupSeparatorMenuItem(text);
 }
 
-/** Runs a program without waiting for it. */
-function launch(argv: Array<string>): void {
-    Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
-}
-
-function settings_button(menu: any): any {
-    let item = new PopupMenuItem(_('View All'));
+function settings_button(ext: Ext, menu: any): any {
+    let item = new PopupMenuItem(_('Preferences'));
     item.connect('activate', () => {
-        const path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
-        launch(path ? [path] : ['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
-
         menu.close();
+        ext.extension?.openPreferences();
     });
 
     item.label.get_clutter_text().set_margin_left(12);
@@ -146,55 +141,13 @@ function floating_window_exceptions(ext: Ext, menu: any): any {
 }
 
 function shortcuts(menu: any): any {
-    let layout_manager = new Clutter.GridLayout({ orientation: Clutter.Orientation.HORIZONTAL });
-    let widget = new St.Widget({ layout_manager, x_expand: true });
-
-    let item = new PopupBaseMenuItem();
-    item.add_child(widget);
+    let item = new PopupMenuItem(_('Keyboard Shortcuts'));
     item.connect('activate', () => {
-        const path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
-        launch(path ? [path] : ['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
-
         menu.close();
+        show_shortcuts();
     });
 
-    function create_label(text: string): any {
-        return new St.Label({ text });
-    }
-
-    function create_shortcut_label(text: string): any {
-        let label = create_label(text);
-        label.set_x_align(Clutter.ActorAlign.END);
-        return label;
-    }
-
-    layout_manager.set_row_spacing(12);
-    layout_manager.set_column_spacing(30);
-    layout_manager.attach(create_label(_('Shortcuts')), 0, 0, 2, 1);
-
-    let launcher_shortcut = _('Super + /');
-    // const cosmic_settings = Settings.settings_new_id(
-    //   'org.gnome.shell.extensions.pop-cosmic'
-    // );
-    // if (cosmic_settings) {
-    //   if (cosmic_settings.get_enum('overlay-key-action') === 2) {
-    //     launcher_shortcut = _('Super');
-    //   }
-    // }
-
-    [
-        [_('Launcher'), launcher_shortcut],
-        [_('Navigate Windows'), _('Super + Arrow Keys')],
-        [_('Toggle Tiling'), _('Super + Y')],
-    ].forEach((section, idx) => {
-        let key = create_label(section[0]);
-        key.get_clutter_text().set_margin_left(12);
-
-        let val = create_shortcut_label(section[1]);
-
-        layout_manager.attach(key, 0, idx + 1, 1, 1);
-        layout_manager.attach(val, 1, idx + 1, 1, 1);
-    });
+    item.label.get_clutter_text().set_margin_left(12);
 
     return item;
 }
@@ -221,22 +174,20 @@ function number_entry(
     });
 
     entry.set_style('width: 5em');
-    entry.connect('button-release-event', () => {
-        return true;
-    });
 
     const text = entry.clutter_text;
     text.set_max_length(2);
 
-    entry.connect('key-release-event', (_: any, event: any) => {
-        const symbol = event.get_key_symbol();
+    const keys = new Clutter.KeyController();
+    keys.connect('key-release', () => {
+        const symbol = keys.get_key()[1];
 
         const number: number | null =
-            symbol == 65293 // enter key
+            symbol === Gdk.KEY_Return
                 ? parse_number(text.text)
-                : symbol == 65361 // left key
+                : symbol === Gdk.KEY_Left
                 ? clamp(parse_number(text.text) - 1, min, max)
-                : symbol == 65363 // right key
+                : symbol === Gdk.KEY_Right
                 ? clamp(parse_number(text.text) + 1, min, max)
                 : null;
 
@@ -244,6 +195,7 @@ function number_entry(
             text.set_text(String(number));
         }
     });
+    entry.add_action(keys);
 
     const create_icon = (icon_name: string) => {
         return new St.Icon({ icon_name, icon_size: 16 });
@@ -271,7 +223,7 @@ function number_entry(
         callback(parsed);
     });
 
-    const item = new PopupMenuItem(label);
+    const item = new PopupMenuItem(label, { activate: false });
     item.label.get_clutter_text().set_x_expand(true);
     item.label.set_y_align(Clutter.ActorAlign.CENTER);
     item.add_child(entry);
@@ -336,18 +288,10 @@ function color_selector(ext: Ext, menu: any) {
     color_selector_item.label.set_y_align(Clutter.ActorAlign.CENTER);
 
     color_selector_item.add_child(color_button);
-    color_button.connect('button-press-event', (_source: St.Button, _event: Clutter.Event) => {
+    color_selector_item.connect('activate', () => {
+        menu.close();
         const path = get_current_path() + '/color_dialog/main.js';
-        if (!GLib.spawn_command_line_async(`gjs --module ${path}`)) {
-            return false;
-        }
-
-        // close the menu once the color dialog is up
-        GLib.timeout_add(GLib.PRIORITY_LOW, 300, () => {
-            menu.close();
-            return false;
-        });
-        return true;
+        GLib.spawn_command_line_async(`gjs --module ${path}`);
     });
 
     return color_selector_item;
