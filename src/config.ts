@@ -29,7 +29,7 @@ export const DEFAULT_FLOAT_RULES: Array<FloatRule> = [
     { class: 'Conky' },
     { title: 'Discord Updater' },
     { class: 'Enpass', title: 'Enpass Assistant' },
-    { class: 'pop-shell-exceptions' },
+    { class: 'org.gnome.shell.extensions.pop-shell.exceptions' },
     { class: 'Gjs', title: 'Settings' },
     { class: 'Gnome-initial-setup' },
     { class: 'Gnome-terminal', title: 'Preferences – General' },
@@ -261,10 +261,7 @@ export class Config {
                     return { tag: 1, why: 'failed to create pop-shell config directory' };
                 }
 
-                const example = new Config();
-                example.float.push({ class: 'pop-shell-example', title: 'pop-shell-example' });
-
-                conf.create(Gio.FileCreateFlags.NONE, null).write_all(JSON.stringify(example, undefined, 2), null);
+                conf.create(Gio.FileCreateFlags.NONE, null).write_all(JSON.stringify(new Config(), undefined, 2), null);
             }
 
             return { tag: 0, value: conf };
