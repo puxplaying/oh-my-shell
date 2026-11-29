@@ -5,16 +5,12 @@ import * as log from './log.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import Meta from 'gi://Meta';
 const { Ok, Err } = result;
 const { Error } = error;
 
-export function is_wayland(): boolean {
-    if (typeof Meta.is_wayland_compositor === 'function') {
-        return Meta.is_wayland_compositor();
-    }
-    // GNOME 50+ removed X11 support; always Wayland
-    return true;
+/** Decode bytes from a GIO read into a string. */
+export function bytes_to_string(bytes: Uint8Array): string {
+    return new TextDecoder().decode(bytes);
 }
 
 export function block_signal(object: GObject.Object, signal: SignalID) {
@@ -30,7 +26,7 @@ export function read_to_string(path: string): result.Result<string, error.Error>
     try {
         const [ok, contents] = file.load_contents(null);
         if (ok) {
-            return Ok(imports.byteArray.toString(contents));
+            return Ok(bytes_to_string(contents));
         } else {
             return Err(new Error(`failed to load contents of ${path}`));
         }
@@ -40,7 +36,7 @@ export function read_to_string(path: string): result.Result<string, error.Error>
 }
 
 export function source_remove(id: SignalID): boolean {
-    return GLib.source_remove(id) as any;
+    return GLib.source_remove(id);
 }
 
 export function exists(path: string): boolean {
@@ -178,7 +174,7 @@ export function os_release(): null | string {
     const [ok, bytes] = GLib.file_get_contents('/etc/os-release');
     if (!ok) return null;
 
-    const contents: string = imports.byteArray.toString(bytes);
+    const contents: string = bytes_to_string(bytes);
     for (const line of contents.split('\n')) {
         if (line.startsWith('VERSION_ID')) {
             return line.split('"')[1];

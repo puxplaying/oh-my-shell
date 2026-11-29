@@ -1,41 +1,22 @@
 #!/bin/sh
+# In: TypeScript under src/. Out: the extension package in _build/.
 set -ex
-
-pwd=$(pwd)
-
-# In goes standard JS. Out comes GJS-compatible JS
-transpile() {
-    cp "${src}" "${dest}"
-    # cat "${src}" | sed -e 's#export function#function#g' \
-    #     -e 's#export var#var#g' \
-    #     -e 's#export const#var#g' \
-    #     -e 's#Object.defineProperty(exports, "__esModule", { value: true });#var exports = {};#g' \
-    #     | sed -E 's/export class (\w+)/var \1 = class \1/g' \
-    #     | sed -E "s/import \* as (\w+) from '(\w+)'/const \1 = Me.imports.\2/g" > "${dest}"
-}
 
 rm -rf _build
 
-glib-compile-schemas schemas &
+npx tsc
 
-# Transpile to JavaScript
+mkdir -p _build/schemas
+cp metadata.json _build/
+cp *.css _build/
+cp -r icons _build/
+cp schemas/*.gschema.xml _build/schemas/
+glib-compile-schemas _build/schemas
 
-for proj in ${PROJECTS}; do
-    mkdir -p _build/"${proj}"
-    tsc --p src/"${proj}"
+# Compiled modules keep the src/ layout: extension.js at the top level, the
+# dialog programs in their own directories.
+find target -name '*.js' | while read -r src; do
+    dest=$(echo "$src" | sed 's#^target##')
+    mkdir -p "_build$(dirname "$dest")"
+    cp "$src" "_build$dest"
 done
-
-tsc
-
-wait
-
-# Convert JS to GJS-compatible scripts
-
-cp -r metadata.json icons schemas *.css _build &
-
-for src in $(find target -name '*.js'); do
-    dest=$(echo "$src" | sed s#target#_build#g)
-    transpile
-done
-
-wait

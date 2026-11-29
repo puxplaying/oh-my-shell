@@ -1,277 +1,139 @@
+import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
-import Gio from 'gi://Gio';
-const Settings = Gio.Settings;
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import * as settings from './settings.js';
 import * as log from './log.js';
 import * as focus from './focus.js';
 
-interface AppWidgets {
-    fullscreen_launcher: any;
-    stacking_with_mouse: any;
-    inner_gap: any;
-    mouse_cursor_follows_active_window: any;
-    outer_gap: any;
-    show_skip_taskbar: any;
-    smart_gaps: any;
-    snap_to_grid: any;
-    window_titles: any;
-    mouse_cursor_focus_position: any;
-    log_level: any;
-    max_window_width: any;
-}
-
 export default class PopShellPreferences extends ExtensionPreferences {
-    getPreferencesWidget() {
-        globalThis.popShellExtension = this;
-        let dialog = settings_dialog_new();
-        if (dialog.show_all) {
-            dialog.show_all();
-        } else {
-            dialog.show();
-        }
-        log.debug(JSON.stringify(dialog));
-        return dialog;
+    override async fillPreferencesWindow(window: Adw.PreferencesWindow) {
+        const ext = new settings.ExtensionSettings();
+
+        window.add(tiling_page(ext));
+        window.add(mouse_page(ext));
+        window.add(diagnostics_page(ext));
     }
 }
 
-function settings_dialog_new(): Gtk.Container {
-    let [app, grid] = settings_dialog_view();
+function tiling_page(ext: settings.ExtensionSettings): Adw.PreferencesPage {
+    const page = new Adw.PreferencesPage({ title: 'Tiling', icon_name: 'preferences-system-windows-symbolic' });
 
-    let ext = new settings.ExtensionSettings();
+    const behavior = new Adw.PreferencesGroup({ title: 'Behavior' });
+    behavior.add(switch_row('Snap to grid (floating mode)', () => ext.snap_to_grid(), (v) => ext.set_snap_to_grid(v)));
+    behavior.add(switch_row('Smart gaps', () => ext.smart_gaps(), (v) => ext.set_smart_gaps(v)));
+    behavior.add(
+        switch_row('Stack windows by dragging', () => ext.stacking_with_mouse(), (v) =>
+            ext.set_stacking_with_mouse(v),
+        ),
+    );
+    behavior.add(
+        switch_row('Allow launcher over fullscreen windows', () => ext.fullscreen_launcher(), (v) =>
+            ext.set_fullscreen_launcher(v),
+        ),
+    );
+    page.add(behavior);
 
-    app.window_titles.set_active(ext.show_title());
-    app.window_titles.connect('state-set', (_widget: any, state: boolean) => {
-        ext.set_show_title(state);
-        Settings.sync();
-    });
+    const gaps = new Adw.PreferencesGroup({ title: 'Gaps', description: 'Sizes in pixels' });
+    gaps.add(spin_row('Outer gap', 0, 128, () => ext.gap_outer(), (v) => ext.set_gap_outer(v)));
+    gaps.add(spin_row('Inner gap', 0, 128, () => ext.gap_inner(), (v) => ext.set_gap_inner(v)));
+    gaps.add(spin_row('Max window width (0 disables)', 0, 8192, () => ext.max_window_width(), (v) =>
+        ext.set_max_window_width(v),
+    ));
+    page.add(gaps);
 
-    app.snap_to_grid.set_active(ext.snap_to_grid());
-    app.snap_to_grid.connect('state-set', (_widget: any, state: boolean) => {
-        ext.set_snap_to_grid(state);
-        Settings.sync();
-    });
-
-    app.smart_gaps.set_active(ext.smart_gaps());
-    app.smart_gaps.connect('state-set', (_widget: any, state: boolean) => {
-        ext.set_smart_gaps(state);
-        Settings.sync();
-    });
-
-    app.outer_gap.set_text(String(ext.gap_outer()));
-    app.outer_gap.connect('activate', (widget: any) => {
-        let parsed = parseInt((widget.get_text() as string).trim());
-        if (!isNaN(parsed)) {
-            ext.set_gap_outer(parsed);
-            Settings.sync();
-        }
-    });
-
-    app.inner_gap.set_text(String(ext.gap_inner()));
-    app.inner_gap.connect('activate', (widget: any) => {
-        let parsed = parseInt((widget.get_text() as string).trim());
-        if (!isNaN(parsed)) {
-            ext.set_gap_inner(parsed);
-            Settings.sync();
-        }
-    });
-
-    app.log_level.set_active(ext.log_level());
-    app.log_level.connect('changed', () => {
-        let active_id = app.log_level.get_active_id();
-        ext.set_log_level(active_id);
-    });
-
-    app.show_skip_taskbar.set_active(ext.show_skiptaskbar());
-    app.show_skip_taskbar.connect('state-set', (_widget: any, state: boolean) => {
-        ext.set_show_skiptaskbar(state);
-        Settings.sync();
-    });
-
-    app.mouse_cursor_follows_active_window.set_active(ext.mouse_cursor_follows_active_window());
-    app.mouse_cursor_follows_active_window.connect('state-set', (_widget: any, state: boolean) => {
-        ext.set_mouse_cursor_follows_active_window(state);
-        Settings.sync();
-    });
-
-    app.mouse_cursor_focus_position.set_active(ext.mouse_cursor_focus_location());
-    app.mouse_cursor_focus_position.connect('changed', () => {
-        let active_id = app.mouse_cursor_focus_position.get_active_id();
-        ext.set_mouse_cursor_focus_location(active_id);
-    });
-
-    app.fullscreen_launcher.set_active(ext.fullscreen_launcher());
-    app.fullscreen_launcher.connect('state-set', (_widget: any, state: boolean) => {
-        ext.set_fullscreen_launcher(state);
-        Settings.sync();
-    });
-
-    app.stacking_with_mouse.set_active(ext.stacking_with_mouse());
-    app.stacking_with_mouse.connect('state-set', (_widget: any, state: boolean) => {
-        ext.set_stacking_with_mouse(state);
-        Settings.sync();
-    });
-
-    app.max_window_width.set_text(String(ext.max_window_width()));
-    app.max_window_width.connect('activate', (widget: any) => {
-        let parsed = parseInt((widget.get_text() as string).trim());
-        if (!isNaN(parsed)) {
-            ext.set_max_window_width(parsed);
-            Settings.sync();
-        }
-    });
-
-    return grid;
+    return page;
 }
 
-function settings_dialog_view(): [AppWidgets, Gtk.Container] {
-    const grid = new Gtk.Grid({
-        column_spacing: 12,
-        row_spacing: 12,
-        margin_start: 10,
-        margin_end: 10,
-        margin_bottom: 10,
-        margin_top: 10,
-    });
+function mouse_page(ext: settings.ExtensionSettings): Adw.PreferencesPage {
+    const page = new Adw.PreferencesPage({ title: 'Mouse', icon_name: 'input-mouse-symbolic' });
 
-    const win_label = new Gtk.Label({
-        label: 'Show Window Titles',
-        xalign: 0.0,
-        hexpand: true,
-    });
+    const group = new Adw.PreferencesGroup();
+    group.add(
+        switch_row('Mouse cursor follows active window', () => ext.mouse_cursor_follows_active_window(), (v) =>
+            ext.set_mouse_cursor_follows_active_window(v),
+        ),
+    );
+    group.add(
+        combo_row(
+            'Cursor position on focus',
+            Object.values(focus.FocusPosition),
+            () => ext.mouse_cursor_focus_location(),
+            (v) => ext.set_mouse_cursor_focus_location(v),
+        ),
+    );
+    group.add(
+        switch_row('Handle minimized to tray windows', () => ext.show_skiptaskbar(), (v) =>
+            ext.set_show_skiptaskbar(v),
+        ),
+    );
+    page.add(group);
 
-    const snap_label = new Gtk.Label({
-        label: 'Snap to Grid (Floating Mode)',
-        xalign: 0.0,
-    });
-
-    const smart_label = new Gtk.Label({
-        label: 'Smart Gaps',
-        xalign: 0.0,
-    });
-
-    const show_skip_taskbar_label = new Gtk.Label({
-        label: 'Show Minimize to Tray Windows',
-        xalign: 0.0,
-    });
-
-    const mouse_cursor_follows_active_window_label = new Gtk.Label({
-        label: 'Mouse Cursor Follows Active Window',
-        xalign: 0.0,
-    });
-
-    const fullscreen_launcher_label = new Gtk.Label({
-        label: 'Allow launcher over fullscreen window',
-        xalign: 0.0,
-    });
-
-    const stacking_with_mouse = new Gtk.Label({
-        label: 'Allow stacking with mouse',
-        xalign: 0.0,
-    });
-
-    const max_window_width_label = new Gtk.Label({
-        label: 'Max window width (in pixels); 0 to disable',
-        xalign: 0.0,
-    });
-
-    const [inner_gap, outer_gap] = gaps_section(grid, 9);
-
-    const settings = {
-        inner_gap,
-        outer_gap,
-        fullscreen_launcher: new Gtk.Switch({ halign: Gtk.Align.END }),
-        stacking_with_mouse: new Gtk.Switch({ halign: Gtk.Align.END }),
-        smart_gaps: new Gtk.Switch({ halign: Gtk.Align.END }),
-        snap_to_grid: new Gtk.Switch({ halign: Gtk.Align.END }),
-        window_titles: new Gtk.Switch({ halign: Gtk.Align.END }),
-        show_skip_taskbar: new Gtk.Switch({ halign: Gtk.Align.END }),
-        mouse_cursor_follows_active_window: new Gtk.Switch({ halign: Gtk.Align.END }),
-        mouse_cursor_focus_position: build_combo(grid, 7, focus.FocusPosition, 'Mouse Cursor Focus Position'),
-        log_level: build_combo(grid, 8, log.LOG_LEVELS, 'Log Level'),
-        max_window_width: number_entry(),
-    };
-
-    grid.attach(win_label, 0, 0, 1, 1);
-    grid.attach(settings.window_titles, 1, 0, 1, 1);
-
-    grid.attach(snap_label, 0, 1, 1, 1);
-    grid.attach(settings.snap_to_grid, 1, 1, 1, 1);
-
-    grid.attach(smart_label, 0, 2, 1, 1);
-    grid.attach(settings.smart_gaps, 1, 2, 1, 1);
-
-    grid.attach(fullscreen_launcher_label, 0, 3, 1, 1);
-    grid.attach(settings.fullscreen_launcher, 1, 3, 1, 1);
-
-    grid.attach(stacking_with_mouse, 0, 4, 1, 1);
-    grid.attach(settings.stacking_with_mouse, 1, 4, 1, 1);
-
-    grid.attach(show_skip_taskbar_label, 0, 5, 1, 1);
-    grid.attach(settings.show_skip_taskbar, 1, 5, 1, 1);
-
-    grid.attach(mouse_cursor_follows_active_window_label, 0, 6, 1, 1);
-    grid.attach(settings.mouse_cursor_follows_active_window, 1, 6, 1, 1);
-
-    grid.attach(max_window_width_label, 0, 12, 1, 1);
-    grid.attach(settings.max_window_width, 1, 12, 1, 1);
-
-    return [settings, grid];
+    return page;
 }
 
-function gaps_section(grid: any, top: number): [any, any] {
-    let outer_label = new Gtk.Label({
-        label: 'Outer',
-        xalign: 0.0,
-        margin_start: 24,
-    });
+function diagnostics_page(ext: settings.ExtensionSettings): Adw.PreferencesPage {
+    const page = new Adw.PreferencesPage({ title: 'Diagnostics', icon_name: 'dialog-information-symbolic' });
 
-    let outer_entry = number_entry();
+    const group = new Adw.PreferencesGroup();
+    group.add(
+        combo_row(
+            'Log level',
+            Object.keys(log.LOG_LEVELS).filter((name) => Number.isNaN(Number(name))),
+            () => ext.log_level(),
+            (v) => ext.set_log_level(v),
+        ),
+    );
+    page.add(group);
 
-    let inner_label = new Gtk.Label({
-        label: 'Inner',
-        xalign: 0.0,
-        margin_start: 24,
-    });
-
-    let inner_entry = number_entry();
-
-    let section_label = new Gtk.Label({
-        label: 'Gaps (in pixels)',
-        xalign: 0.0,
-    });
-
-    grid.attach(section_label, 0, top, 1, 1);
-    grid.attach(outer_label, 0, top + 1, 1, 1);
-    grid.attach(outer_entry, 1, top + 1, 1, 1);
-    grid.attach(inner_label, 0, top + 2, 1, 1);
-    grid.attach(inner_entry, 1, top + 2, 1, 1);
-
-    return [inner_entry, outer_entry];
+    return page;
 }
 
-function number_entry(): Gtk.Widget {
-    return new Gtk.Entry({ input_purpose: Gtk.InputPurpose.NUMBER });
-}
+/** A row whose change writes the setting and flushes it to disk. */
+function switch_row(title: string, get: () => boolean, set: (value: boolean) => void): Adw.SwitchRow {
+    const row = new Adw.SwitchRow({ title, active: get() });
 
-function build_combo(grid: any, top_index: number, iter_enum: any, label: string) {
-    let label_ = new Gtk.Label({
-        label: label,
-        halign: Gtk.Align.START,
+    row.connect('notify::active', () => {
+        set(row.active);
+        Gio.Settings.sync();
     });
 
-    grid.attach(label_, 0, top_index, 1, 1);
+    return row;
+}
 
-    let combo = new Gtk.ComboBoxText();
+function spin_row(title: string, min: number, max: number, get: () => number, set: (value: number) => void): Adw.SpinRow {
+    const row = new Adw.SpinRow({
+        title,
+        adjustment: new Gtk.Adjustment({
+            value: get(),
+            lower: min,
+            upper: max,
+            step_increment: 1,
+            page_increment: 10,
+        }),
+    });
 
-    for (const [index, key] of Object.keys(iter_enum).entries()) {
-        if (typeof iter_enum[key] == 'string') {
-            combo.append(`${index}`, iter_enum[key]);
-        }
-    }
+    row.connect('notify::value', () => {
+        set(row.value);
+        Gio.Settings.sync();
+    });
 
-    grid.attach(combo, 1, top_index, 1, 1);
-    return combo;
+    return row;
+}
+
+function combo_row(title: string, names: string[], get: () => number, set: (value: number) => void): Adw.ComboRow {
+    const row = new Adw.ComboRow({
+        title,
+        model: new Gtk.StringList({ strings: names }),
+        selected: get(),
+    });
+
+    row.connect('notify::selected-item', () => {
+        set(row.selected);
+        Gio.Settings.sync();
+    });
+
+    return row;
 }

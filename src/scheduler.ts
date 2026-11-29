@@ -1,5 +1,6 @@
 import * as log from './log.js';
 
+import type Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
 
 const SchedulerInterface =
@@ -11,7 +12,11 @@ const SchedulerInterface =
 </interface> \
 </node>';
 
-const SchedulerProxy = Gio.DBusProxy.makeProxyWrapper(SchedulerInterface);
+const SchedulerProxy = Gio.DBusProxy.makeProxyWrapper(SchedulerInterface) as unknown as new (
+    bus: Gio.DBusConnection,
+    name: string,
+    object_path: string,
+) => Gio.DBusProxy;
 
 const SchedProxy = new SchedulerProxy(Gio.DBus.system, 'com.system76.Scheduler', '/com/system76/Scheduler');
 

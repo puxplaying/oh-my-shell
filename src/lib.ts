@@ -3,6 +3,7 @@ import * as rectangle from './rectangle.js';
 
 import type { Rectangle } from './rectangle.js';
 
+import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 
@@ -70,6 +71,11 @@ export function* get_children(actor: Clutter.Actor): IterableIterator<Clutter.Ac
         if (child) yield child;
         nth += 1;
     }
+}
+
+/** The compositor actor of a window; mutter hands it out as a plain GObject. */
+export function window_actor(meta: Meta.Window): Clutter.Actor | null {
+    return meta.get_compositor_private() as unknown as Clutter.Actor | null;
 }
 
 export function join<T>(iterator: IterableIterator<T>, next_func: (arg: T) => void, between_func: () => void) {

@@ -12,15 +12,44 @@ import St from 'gi://St';
 import Gdk from 'gi://Gdk';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { ModalDialog } from 'resource:///org/gnome/shell/ui/modalDialog.js';
-import * as Util from 'resource:///org/gnome/shell/misc/util.js';
+import { Overview } from 'resource:///org/gnome/shell/ui/overview.js';
 
 const { overview, wm } = Main;
-import { Overview } from 'resource:///org/gnome/shell/ui/overview.js';
 
 let overview_toggle: any = null;
 
+/** Keeps a widget inside the visible band of a scrolled list. */
+function scroll_into_view(scroller: St.ScrollView, widget: Clutter.Actor): void {
+    const adjustment = scroller.get_vadjustment();
+    if (!adjustment) return;
+
+    const value = adjustment.get_value();
+    const upper = adjustment.get_upper();
+    const page_size = adjustment.get_page_size();
+
+    let box = widget.get_allocation_box();
+    let y1 = box.y1;
+    let y2 = box.y2;
+
+    let parent = widget.get_parent();
+    while (parent && parent !== scroller) {
+        box = parent.get_allocation_box();
+        y1 += box.y1;
+        y2 += box.y1;
+        parent = parent.get_parent();
+    }
+
+    if (!parent) return;
+
+    if (y1 < value) {
+        adjustment.set_value(Math.max(0, y1));
+    } else if (y2 > value + page_size) {
+        adjustment.set_value(Math.min(upper, y2 - page_size));
+    }
+}
+
 export class Search {
-    dialog: Shell.ModalDialog = new ModalDialog({
+    dialog: ModalDialog = new ModalDialog({
         styleClass: 'pop-shell-search modal-dialog',
         destroyOnClose: false,
         shellReactive: true,
@@ -34,7 +63,7 @@ export class Search {
     private list: St.Widget;
     private text: Clutter.Text;
     private widgets: Array<St.Widget>;
-    private scroller: St.Widget;
+    private scroller: St.ScrollView;
     private children_to_abandon: any = null;
     private last_trigger: number = 0;
 
@@ -207,7 +236,7 @@ export class Search {
 
         this.list = new St.BoxLayout({
             styleClass: 'pop-shell-search-list',
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         const scroller = new St.ScrollView();
@@ -271,14 +300,14 @@ export class Search {
         this.reset();
         this.remove_injections();
 
-        this.dialog.close(global.get_current_time());
+        this.dialog.close();
 
         wm.allowKeybinding('overlay-key', Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
     }
 
-    _open(timestamp: number, on_primary: boolean) {
+    _open() {
         this.grab_handle = Main.pushModal(this.dialog.dialogLayout);
-        this.dialog.open(timestamp, on_primary);
+        this.dialog.open();
 
         wm.allowKeybinding('overlay-key', Shell.ActionMode.ALL);
 
@@ -325,7 +354,7 @@ export class Search {
             widget.add_style_pseudo_class('select');
 
             try {
-                Util.ensureActorVisibleInScrollView(this.scroller, widget);
+                scroll_into_view(this.scroller, widget);
             } catch (_error) {}
         }
     }

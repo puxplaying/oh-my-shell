@@ -1,3 +1,5 @@
+import * as settings from './settings.js';
+
 // simplified log4j levels
 export enum LOG_LEVELS {
     OFF,
@@ -7,35 +9,30 @@ export enum LOG_LEVELS {
     DEBUG,
 }
 
-/**
- * parse level at runtime so we don't have to restart popshell
- */
-export function log_level() {
-    // log.js is at the level of prefs.js where the popshell Ext instance
-    // is not yet available or visible, so we have to use the built in
-    // ExtensionUtils to get the current settings
-    let settings = globalThis.popShellExtension.getSettings();
-    let log_level = settings.get_uint('log-level');
+let ext_settings: null | settings.ExtensionSettings = null;
 
-    return log_level;
+/** Read on every call, so a level change applies without reloading the extension. */
+function log_level(): number {
+    if (!ext_settings) ext_settings = new settings.ExtensionSettings();
+    return ext_settings.log_level();
 }
 
-export function log(text: string) {
-    (globalThis as any).log('pop-shell: ' + text);
+function log(text: string) {
+    console.log(`pop-shell: ${text}`);
 }
 
 export function error(text: string) {
-    if (log_level() > LOG_LEVELS.OFF) log('[ERROR] ' + text);
+    if (log_level() > LOG_LEVELS.OFF) log(`[ERROR] ${text}`);
 }
 
 export function warn(text: string) {
-    if (log_level() > LOG_LEVELS.ERROR) log('[WARN] ' + text);
+    if (log_level() > LOG_LEVELS.ERROR) log(`[WARN] ${text}`);
 }
 
 export function info(text: string) {
-    if (log_level() > LOG_LEVELS.WARN) log('[INFO] ' + text);
+    if (log_level() > LOG_LEVELS.WARN) log(`[INFO] ${text}`);
 }
 
 export function debug(text: string) {
-    if (log_level() > LOG_LEVELS.INFO) log('[DEBUG] ' + text);
+    if (log_level() > LOG_LEVELS.INFO) log(`[DEBUG] ${text}`);
 }

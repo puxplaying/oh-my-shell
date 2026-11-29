@@ -13,6 +13,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
+import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -195,7 +196,7 @@ export class Launcher extends search.Search {
         }
     }
 
-    clear() {
+    override clear() {
         this.options.clear();
         this.options_array.splice(0);
         super.clear();
@@ -228,9 +229,9 @@ export class Launcher extends search.Search {
 
         if (!app) {
             log.error(`GNOME Shell cannot find desktop entry for ${desktop_entry_id}`);
-            log.error(`pop-launcher will use Gio.DesktopAppInfo instead`);
+            log.error(`pop-launcher will use GioUnix.DesktopAppInfo instead`);
 
-            const dapp = Gio.DesktopAppInfo.new_from_filename(entry.path);
+            const dapp = GioUnix.DesktopAppInfo.new_from_filename(entry.path);
 
             if (!dapp) {
                 log.error(`could not find desktop entry for ${entry.path}`);
@@ -321,7 +322,7 @@ export class Launcher extends search.Search {
         const mon_area = ext.monitor_area(active_monitor);
         const mon_width = mon_area ? mon_area.width : mon_work_area.width;
 
-        super._open(global.get_current_time(), false);
+        super._open();
 
         if (!this.dialog.visible) {
             this.clear();

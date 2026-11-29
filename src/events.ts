@@ -1,3 +1,5 @@
+import type Meta from 'gi://Meta';
+
 import * as Window from './window.js';
 
 import type { Ext } from './extension.js';

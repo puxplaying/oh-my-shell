@@ -1,6 +1,6 @@
-# Retrieve the UUID from ``metadata.json``
+# Retrieve the UUID and the display version from ``metadata.json``
 UUID = $(shell grep -E '^[ ]*"uuid":' ./metadata.json | sed 's@^[ ]*"uuid":[ ]*"\(.\+\)",[ ]*@\1@')
-VERSION = $(shell grep version tsconfig.json | awk -F\" '{print $$4}')
+VERSION = $(shell grep -E '"version-name":' ./metadata.json | awk -F\" '{print $$4}')
 
 ifeq ($(XDG_DATA_HOME),)
 XDG_DATA_HOME = $(HOME)/.local/share
@@ -8,84 +8,71 @@ endif
 
 ifeq ($(strip $(DESTDIR)),)
 INSTALLBASE = $(XDG_DATA_HOME)/gnome-shell/extensions
-PLUGIN_BASE = $(XDG_DATA_HOME)/pop-shell/launcher
-SCRIPTS_BASE = $(XDG_DATA_HOME)/pop-shell/scripts
 else
 INSTALLBASE = $(DESTDIR)/usr/share/gnome-shell/extensions
-PLUGIN_BASE = $(DESTDIR)/usr/lib/pop-shell/launcher
-SCRIPTS_BASE = $(DESTDIR)/usr/lib/pop-shell/scripts
 endif
 INSTALLNAME = $(UUID)
 
-PROJECTS = color_dialog floating_exceptions
+sources = src/*.ts src/*/*.ts *.css metadata.json schemas/*.xml icons/*
 
-$(info UUID is "$(UUID)")
+.PHONY: all help check compile clean install local-install uninstall zip-file enable disable debug listen
 
-.PHONY: all clean install zip-file
+define HELP
+make targets:
+  check            Type-checks src against the GNOME introspection types.
+  compile          Builds the extension into _build/.
+  zip-file         Compiles and produces an installable zip.
+  local-install    Builds and installs into the user extension directory.
+  install          Installs into DESTDIR, for packagers.
+  uninstall        Removes the installed extension.
+  enable disable   Enables or disables the extension.
+  debug            Builds, installs, and starts a nested GNOME session.
+  listen           Follows the gnome-shell journal output.
+  clean            Deletes target/ and _build/.
+endef
+export HELP
 
-sources = src/*.ts *.css
+help:
+	@echo "$$HELP"
 
-all: depcheck compile
+all: check compile
+
+# The type check is the API gate: it fails on any mutter or St call that no
+# longer exists in the running GNOME version.
+check: node_modules/.package-lock.json
+	npx tsc --noEmit --incremental false
+
+node_modules/.package-lock.json: package.json package-lock.json
+	npm ci --no-audit --no-fund
+
+compile: $(sources) clean
+	./scripts/transpile.sh
 
 clean:
 	rm -rf _build target tsconfig.tsbuildinfo
 
-# Configure local settings on system
-configure:
-	sh scripts/configure.sh
-
-compile: $(sources) clean
-	env PROJECTS="$(PROJECTS)" ./scripts/transpile.sh
-
-# Rebuild, install, reconfigure local settings, restart shell, and listen to journalctl logs
-debug: depcheck compile install configure enable restart-shell listen
-
-depcheck:
-	@echo depcheck
-	@if ! command -v tsc >/dev/null; then \
-		echo \
-		echo 'You must install TypeScript >= 3.8 to transpile: (node-typescript on Debian systems)'; \
-		exit 1; \
-	fi
-
-enable:
-	gnome-extensions enable "pop-shell@system76.com"
-
-disable:
-	gnome-extensions disable "pop-shell@system76.com"
-
-listen:
-	journalctl -o cat -n 0 -f "$$(which gnome-shell)" | grep -v warning
-
-local-install: depcheck compile install configure restart-shell enable
-
 install:
 	rm -rf $(INSTALLBASE)/$(INSTALLNAME)
-	mkdir -p $(INSTALLBASE)/$(INSTALLNAME) $(PLUGIN_BASE) $(SCRIPTS_BASE)
+	mkdir -p $(INSTALLBASE)/$(INSTALLNAME)
 	cp -r _build/* $(INSTALLBASE)/$(INSTALLNAME)/
 
 uninstall:
 	rm -rf $(INSTALLBASE)/$(INSTALLNAME)
 
-restart-shell:
-	@echo "Restart shell!"
-ifneq ($(WAYLAND_DISPLAY),) # Don't restart if WAYLAND_DISPLAY is set
-	@echo "WAYLAND_DISPLAY is set, not restarting shell";
-else
-	if bash -c 'xprop -root &> /dev/null'; then \
-		pkill -HUP gnome-shell; \
-	else \
-		gnome-session-quit --logout; \
-	fi
-	sleep 3
-endif
+enable:
+	gnome-extensions enable "$(UUID)"
 
-update-repository:
-	git fetch origin
-	git reset --hard origin/master
-	git clean -fd
+disable:
+	gnome-extensions disable "$(UUID)"
 
-zip-file: all
+local-install: compile install enable
+
+# Nested compositor, so the extension can be exercised without touching the session
+debug: local-install
+	dbus-run-session gnome-shell --devkit --wayland
+
+listen:
+	journalctl -o cat -n 0 -f "$$(which gnome-shell)" | grep -v warning
+
+zip-file: compile
 	cd _build && zip -qr "../$(UUID)_$(VERSION).zip" .
-
-.NOTPARALLEL: debug local-install
