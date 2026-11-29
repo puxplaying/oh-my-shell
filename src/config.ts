@@ -29,8 +29,10 @@ export const DEFAULT_FLOAT_RULES: Array<FloatRule> = [
     { class: 'Conky' },
     { title: 'Discord Updater' },
     { class: 'Enpass', title: 'Enpass Assistant' },
+    // the fork's own utility windows, matched by their application ids
+    { class: 'org.gnome.shell.extensions.pop-shell.color-dialog' },
     { class: 'org.gnome.shell.extensions.pop-shell.exceptions' },
-    { class: 'Gjs', title: 'Settings' },
+    { class: 'org.gnome.shell.extensions.pop-shell.shortcuts' },
     { class: 'Gnome-initial-setup' },
     { class: 'Gnome-terminal', title: 'Preferences – General' },
     { class: 'Guake' },
