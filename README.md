@@ -19,6 +19,8 @@ GNOME **51 and newer** only (X11 paths and older-shell compatibility were remove
 - GNOME's default shortcuts must be remapped for the Super-based bindings to reach the
   extension. A distribution package ships schema overrides for that; `make local-install`
   installs the extension itself, and the remapping you have to do in GNOME Settings.
+  GNOME 51 claims `Super` + `s` for its Quick Settings panel, so the overrides clear that
+  binding and hand it to the stack toggle.
 
 ![Tiled windows](./screenshot.webp)
 
