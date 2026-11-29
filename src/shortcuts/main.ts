@@ -31,12 +31,16 @@ function main(): number {
             const group = new Adw.PreferencesGroup();
 
             for (const row of section.rows) {
-                const value = new Gtk.Label({ label: row.value || 'not assigned', wrap: true });
-                value.set_xalign(1);
+                const value = new Gtk.Label({
+                    label: row.value || 'not assigned',
+                    wrap: true,
+                    max_width_chars: 16,
+                    xalign: 1,
+                });
                 value.add_css_class('dim-label');
                 value.set_selectable(true);
 
-                const action = new Adw.ActionRow({ title: row.label });
+                const action = new Adw.ActionRow({ title: row.label, title_lines: 1 });
                 action.add_suffix(value);
                 action.set_activatable(false);
                 group.add(action);
