@@ -1,5 +1,3 @@
-import * as Utils from './utils.js';
-
 import type { Ext } from './extension.js';
 
 import Clutter from 'gi://Clutter';
@@ -138,7 +136,10 @@ function floating_window_exceptions(ext: Ext, menu: any): any {
     base.connect('activate', () => {
         ext.exception_dialog();
 
-        GLib.timeout_add_once(GLib.PRIORITY_LOW, 300, () => menu.close());
+        GLib.timeout_add(GLib.PRIORITY_LOW, 300, () => {
+            menu.close();
+            return false;
+        });
     });
 
     return base;
@@ -342,7 +343,10 @@ function color_selector(ext: Ext, menu: any) {
         }
 
         // close the menu once the color dialog is up
-        GLib.timeout_add_once(GLib.PRIORITY_LOW, 300, () => menu.close());
+        GLib.timeout_add(GLib.PRIORITY_LOW, 300, () => {
+            menu.close();
+            return false;
+        });
         return true;
     });
 

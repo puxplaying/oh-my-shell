@@ -67,7 +67,7 @@ const TabButton = GObject.registerClass(
         Signals: { activate: {} },
     },
     class TabButton extends St.Button {
-        private _title: St.Label;
+        private _title!: St.Label;
 
         override _init(window: ShellWindow) {
             const icon = window.icon(window.ext, 24);
@@ -438,7 +438,7 @@ export class Stack {
             if (Ecs.entity_eq(this.ext.grab_op.entity, this.active)) {
                 if (this.widgets) {
                     const parent = this.widgets.tabs.get_parent();
-                    const actor = lib.window_actor(this.active_meta());
+                    const actor = lib.window_actor(this.active_meta() ?? null);
                     if (actor && parent) {
                         parent.set_child_below_sibling(this.widgets.tabs, actor);
                     }
@@ -711,9 +711,10 @@ export class Stack {
         this.ext.show_border_on_focused();
     }
 
-    private actor_exec(comp: number, entity: Entity, func: (window: Clutter.Actor) => void) {
+    private actor_exec(comp: number, entity: Entity, func: (actor: Clutter.Actor) => void) {
         this.window_exec(comp, entity, (window) => {
-            func(lib.window_actor(window.meta));
+            const actor = lib.window_actor(window.meta);
+            if (actor) func(actor);
         });
     }
 

@@ -7,7 +7,6 @@ import type { Node } from './node.js';
 import Clutter from 'gi://Clutter';
 
 import * as Ecs from './ecs.js';
-import * as Lib from './lib.js';
 import * as node from './node.js';
 import * as Rect from './rectangle.js';
 import { ShellWindow } from './window.js';

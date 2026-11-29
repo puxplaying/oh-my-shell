@@ -42,7 +42,6 @@ const Movement = movement.Movement;
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import GObject from 'gi://GObject';
 import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 import Shell from 'gi://Shell';
@@ -2077,7 +2076,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     signals_remove() {
         for (const [object, signals] of this.signals) {
             for (const signal of signals) {
-                object.disconnect(signal);
+                (object as unknown as SignalSource).disconnect(signal);
             }
         }
 

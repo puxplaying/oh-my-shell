@@ -749,7 +749,7 @@ export class Tiler {
             this.window = win.entity;
 
             if (win.is_maximized()) {
-                win.meta.unmaximize(Meta.MaximizeFlags.BOTH);
+                win.meta.unmaximize();
             }
 
             // Set overlay to match window
@@ -933,11 +933,11 @@ function move_window_or_monitor(
 }
 
 function tile_monitors(rect: Rectangle): Array<Rectangle> {
-    let total_size = (a: Rectangle, b: Rectangle): number => a.width * a.height - b.width * b.height;
+    const total_size = (a: Rectangle, b: Rectangle): number => a.width * a.height - b.width * b.height;
 
-    let workspace = global.workspace_manager.get_active_workspace();
+    const workspace = global.workspace_manager.get_active_workspace();
     return Main.layoutManager.monitors
-        .map((_monitor: Rectangle, i: number) => workspace.get_work_area_for_monitor(i))
+        .map((_monitor, i: number) => Rect.Rectangle.from_meta(workspace.get_work_area_for_monitor(i)!))
         .filter((monitor: Rectangle) => {
             return (
                 rect.x + rect.width > monitor.x &&
