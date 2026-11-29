@@ -13,7 +13,8 @@ example), so the nested session is part of the gate set.
 |---|---|---|
 | types | `docker exec -w shell toolbox bash ../tools/tsc_report.sh` | `total: 0` |
 | symbol audit | `python3 ../tools/gir_audit.py shell --canary` | `RESULT: PASS`, canary non-zero |
-| build | `docker exec -w shell toolbox make all` | exit 0 |
+| build + unit tests | `docker exec -w shell toolbox make all` | exit 0, tests pass |
+| shortcut list | `bash ../tools/shortcuts_dump.sh shell/_build` | 4 PASS lines, exit 0 |
 | nested session | see below | extension ACTIVE, zero pop-shell error lines |
 | live journal | `journalctl --user --since "1 hour ago" \| grep pop-shell@system76.com` | no warning lines |
 
