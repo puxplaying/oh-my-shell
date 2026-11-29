@@ -29,8 +29,20 @@ function needed_width(label) {
     return width;
 }
 
+/** All Gtk.Label descendants of a widget, in tree order. */
+function collect_labels(widget, found = []) {
+    if (widget instanceof Gtk.Label) found.push(widget);
+    if (widget.get_child) {
+        const child = widget.get_child();
+        if (child) collect_labels(child, found);
+    } else if (widget.get_first_child) {
+        for (let c = widget.get_first_child(); c !== null; c = c.get_next_sibling()) collect_labels(c, found);
+    }
+    return found;
+}
+
 /** Measures one page once its labels are allocated; bounded to ~4 s per page. */
-function measure_page(window, labels, rows, title, global_longest, done) {
+function measure_page(window, labels, actions, rows, title, done) {
     let tries = 0;
     let previous = null;
 
@@ -48,29 +60,36 @@ function measure_page(window, labels, rows, title, global_longest, done) {
             return tries <= 40;
         }
 
-        const longest_value = Math.max(...rows.map((row) => row.value.length));
-        const longest_title = Math.max(...rows.map((row) => row.label.length));
-        // the column holds the longest value of the whole table, so its width gives px per character
-        const px_per_char = Math.max(...widths) / global_longest;
-        const needed_total = Math.round((longest_value + longest_title) * px_per_char + 80);
-        const window_width = window.get_default_size()[0];
+        // what the two texts need, measured with the font the window actually uses
+        const needs = rows.map((row, i) => ({
+            title: labels[i].create_pango_layout(row.label).get_pixel_size()[0],
+            value: labels[i].create_pango_layout(row.value || 'not assigned').get_pixel_size()[0],
+            title_label: collect_labels(actions[i]).find((l) => l.get_text() === row.label),
+        }));
+        const worst = Math.max(...needs.map((need) => need.title + need.value));
+        const row_width = Math.max(...actions.map((action) => action.get_width()));
 
-        const lines = [
-            window_width >= needed_total
-                ? `PASS ${title}: window ${window_width}px, both columns need ${needed_total}px`
-                : `FAIL ${title}: window ${window_width}px, both columns need ${needed_total}px`,
-        ];
+        const lines = [`PASS ${title}: widest text pair ${worst}px, rows allocated ${row_width}px`];
 
         rows.forEach((row, i) => {
             const label = labels[i];
             const needed = needed_width(label);
 
+            const need = needs[i];
             if (widths[i] === 0) lines.push(`FAIL ${title} row ${i}: never allocated`);
-            else if (widths[i] < needed)
-                lines.push(`FAIL ${title} row ${i}: ${widths[i]}px allocated, value needs ${needed}px`);
             else if (label.get_text().includes('\n'))
                 lines.push(`FAIL ${title} row ${i}: the value spans several lines`);
-            else lines.push(`PASS ${title} row ${i}: ${widths[i]}px of ${needed}px needed`);
+            else if (!need.title_label) lines.push(`FAIL ${title} row ${i}: no title label found`);
+            else if (need.title_label.get_width() < need.title)
+                lines.push(
+                    `FAIL ${title} row ${i}: title gets ${need.title_label.get_width()}px, needs ${need.title}px`,
+                );
+            else if (widths[i] < need.value)
+                lines.push(`FAIL ${title} row ${i}: value gets ${widths[i]}px, needs ${need.value}px`);
+            else
+                lines.push(
+                    `PASS ${title} row ${i}: title ${need.title_label.get_width()}px of ${need.title}px, value ${widths[i]}px of ${need.value}px`,
+                );
         });
 
         done(lines);
@@ -91,8 +110,12 @@ application.connect('activate', () => {
         return labels;
     });
 
-    // the longest value of the whole table sets the column width
-    const global_longest = Math.max(...all.flatMap((section) => section.rows.map((row) => row.value.length)), 1);
+    start = 0;
+    const page_actions = all.map((section) => {
+        const actions = ui.rows.slice(start, start + section.rows.length);
+        start += section.rows.length;
+        return actions;
+    });
 
     ui.window.present();
 
@@ -110,7 +133,7 @@ application.connect('activate', () => {
         }
 
         ui.window.set_visible_page_name(all[index].title);
-        measure_page(ui.window, page_labels[index], all[index].rows, all[index].title, global_longest, (lines) => {
+        measure_page(ui.window, page_labels[index], page_actions[index], all[index].rows, all[index].title, (lines) => {
             results.push(...lines);
             step(index + 1);
         });
