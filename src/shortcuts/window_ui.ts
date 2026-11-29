@@ -25,7 +25,8 @@ export function build_shortcuts_ui(application: Adw.Application, settings: Gio.S
         application,
         title: 'Pop Shell Keyboard Shortcuts',
         search_enabled: true,
-        default_width: 640,
+        // wide enough that the longest description and the longest value fit side by side
+        default_width: 880,
         default_height: 720,
     });
 

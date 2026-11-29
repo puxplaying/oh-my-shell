@@ -1,5 +1,5 @@
 // Layout probe for the shortcut window: builds the real UI, walks its pages, and reads the
-// allocation of every accelerator label. Needs a display (the window maps briefly).
+// allocation of every label. Needs a display (the window maps briefly).
 // Usage: EXT_DIR=<extension-dir> timeout 40 gjs -m tools/layout_probe.js
 import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
@@ -17,52 +17,63 @@ const all = sections(settings);
 
 const application = new Adw.Application({ application_id: 'dev.geggo.popshell.layout_probe' });
 
-/** Measures one page once its labels have an allocation; bounded to ~4 s per page. */
-function measure_page(labels, rows, title, done) {
-    let tries = 0;
+/** What the text of a label needs on one line, with the width caps lifted. */
+function needed_width(label) {
+    const min_chars = label.get_width_chars();
+    const max_chars = label.get_max_width_chars();
+    label.set_width_chars(-1);
+    label.set_max_width_chars(-1);
+    const width = label.measure(Gtk.Orientation.HORIZONTAL, -1)[1];
+    label.set_width_chars(min_chars);
+    label.set_max_width_chars(max_chars);
+    return width;
+}
 
+/** Measures one page once its labels are allocated; bounded to ~4 s per page. */
+function measure_page(window, labels, rows, title, global_longest, done) {
+    let tries = 0;
     let previous = null;
 
     const tick = () => {
         tries++;
         const widths = labels.map((label) => label.get_width());
-        const heights = labels.map((label) => label.get_height());
 
-        // the page needs two identical snapshots, otherwise it is still relaying out
         if (widths.some((width) => width === 0)) return tries <= 40;
-        if (previous !== null && previous.join(',') !== heights.join(',')) {
-            previous = heights;
-            return tries <= 40;
-        }
         if (previous === null) {
-            previous = heights;
+            previous = widths;
+            return tries <= 40;
+        }
+        if (previous.join(',') !== widths.join(',')) {
+            previous = widths;
             return tries <= 40;
         }
 
-        const unit = Math.min(...heights.filter((height) => height > 0));
+        const longest_value = Math.max(...rows.map((row) => row.value.length));
+        const longest_title = Math.max(...rows.map((row) => row.label.length));
+        // the column holds the longest value of the whole table, so its width gives px per character
+        const px_per_char = Math.max(...widths) / global_longest;
+        const needed_total = Math.round((longest_value + longest_title) * px_per_char + 80);
+        const window_width = window.get_default_size()[0];
 
-        done(
-            rows.map((row, i) => {
-                const label = labels[i];
-                // the caps hide the text's own request: lift them, measure, put them back
-                const min_chars = label.get_width_chars();
-                const max_chars = label.get_max_width_chars();
-                label.set_width_chars(-1);
-                label.set_max_width_chars(-1);
-                const needed_width = label.measure(Gtk.Orientation.HORIZONTAL, -1)[1];
-                label.set_width_chars(min_chars);
-                label.set_max_width_chars(max_chars);
+        const lines = [
+            window_width >= needed_total
+                ? `PASS ${title}: window ${window_width}px, both columns need ${needed_total}px`
+                : `FAIL ${title}: window ${window_width}px, both columns need ${needed_total}px`,
+        ];
 
-                if (widths[i] === 0) return `FAIL ${title} row ${i}: never allocated`;
-                if (widths[i] < needed_width)
-                    return `FAIL ${title} row ${i}: ${widths[i]}px allocated, text needs ${needed_width}px`;
-                if (label.get_text().includes('\n'))
-                    return `FAIL ${title} row ${i}: the value spans several lines`;
+        rows.forEach((row, i) => {
+            const label = labels[i];
+            const needed = needed_width(label);
 
-                return `PASS ${title} row ${i}: 1 line, ${widths[i]}px of ${needed_width}px needed, ${heights[i]}px`;
-            }),
-        );
+            if (widths[i] === 0) lines.push(`FAIL ${title} row ${i}: never allocated`);
+            else if (widths[i] < needed)
+                lines.push(`FAIL ${title} row ${i}: ${widths[i]}px allocated, value needs ${needed}px`);
+            else if (label.get_text().includes('\n'))
+                lines.push(`FAIL ${title} row ${i}: the value spans several lines`);
+            else lines.push(`PASS ${title} row ${i}: ${widths[i]}px of ${needed}px needed`);
+        });
 
+        done(lines);
         return false;
     };
 
@@ -80,6 +91,9 @@ application.connect('activate', () => {
         return labels;
     });
 
+    // the longest value of the whole table sets the column width
+    const global_longest = Math.max(...all.flatMap((section) => section.rows.map((row) => row.value.length)), 1);
+
     ui.window.present();
 
     const step = (index) => {
@@ -88,7 +102,7 @@ application.connect('activate', () => {
             results.forEach((line) => print(line));
             print(
                 failed.length === 0
-                    ? `RESULT: PASS (${results.length} rows)`
+                    ? `RESULT: PASS (${results.length} checks)`
                     : `RESULT: FAIL (${failed.length} of ${results.length})`,
             );
             application.quit();
@@ -96,7 +110,7 @@ application.connect('activate', () => {
         }
 
         ui.window.set_visible_page_name(all[index].title);
-        measure_page(page_labels[index], all[index].rows, all[index].title, (lines) => {
+        measure_page(ui.window, page_labels[index], all[index].rows, all[index].title, global_longest, (lines) => {
             results.push(...lines);
             step(index + 1);
         });
