@@ -1,11 +1,12 @@
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk?version=4.0';
 
-import { format_bindings } from './shortcut_format.js';
+import { group_bindings } from './shortcut_format.js';
 import { SHORTCUT_GROUPS } from './shortcut_entries.js';
 
 export interface ShortcutRow {
     label: string;
+    /** one readable line, empty when the action has no binding */
     value: string;
 }
 
@@ -25,7 +26,7 @@ export function sections(settings: Gio.Settings): ShortcutSection[] {
         title: group.title,
         rows: group.entries.map((entry) => ({
             label: entry.label,
-            value: format_bindings(settings.get_strv(entry.key), accel_name),
+            value: group_bindings(settings.get_strv(entry.key), accel_name),
         })),
     }));
 }

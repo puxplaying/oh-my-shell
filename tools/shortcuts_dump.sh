@@ -33,6 +33,7 @@ bound = [r for r in rows if not r.endswith('not assigned')]
 checks.append(('bound rows are non-empty and readable (no raw GTK form)',
                all(r.split('\t')[1].strip() and '<' not in r and '>' not in r for r in bound),
                next((r for r in bound if not r.split('\t')[1].strip() or '<' in r), '')))
+checks.append(('every value stays on one line', all('\n' not in r for r in rows), ''))
 
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}{f' ({detail})' if detail and not ok else ''}")

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { format_bindings, pretty_accel } from '../src/shortcut_format.ts';
+import { format_binding_list, format_bindings, group_bindings, pretty_accel } from '../src/shortcut_format.ts';
 import { SHORTCUT_GROUPS } from '../src/shortcut_entries.ts';
 
 const XML_FILES = ['10-pop-shell-tile.xml', '10-pop-shell-navigate.xml', '10-pop-shell-move.xml'];
@@ -16,10 +16,26 @@ test('accelerator names become readable labels', () => {
     assert.equal(pretty_accel('<Alt>F4'), 'Alt + F4');
 });
 
-test('several bindings are joined, none is empty', () => {
+test('several bindings share modifiers, none is empty', () => {
     const identity = (raw: string) => raw;
-    assert.equal(format_bindings(['<Super>a', '<Super>b'], identity), 'Super + a or Super + b');
+    assert.equal(format_bindings(['<Super>a', '<Super>b'], identity), 'Super: a, b');
     assert.equal(format_bindings([], identity), '');
+    assert.deepEqual(format_binding_list(['<Super>a', '<Super>b'], identity), ['Super + a', 'Super + b']);
+    assert.deepEqual(format_binding_list([], identity), []);
+});
+
+test('bindings with the same modifiers collapse into one line', () => {
+    const identity = (raw: string) => raw;
+    assert.equal(
+        group_bindings(['<Control><Super>Down', '<Control><Super>KP_Down', '<Control><Super>j'], identity),
+        'Ctrl + Super: Down, Num Down, j',
+    );
+    assert.equal(group_bindings(['<Super>o'], identity), 'Super + o');
+    assert.equal(
+        group_bindings(['<Super>Up', '<Shift><Super>Up'], identity),
+        'Super + Up | Shift + Super + Up',
+    );
+    assert.equal(group_bindings(['s'], identity), 's');
 });
 
 test('the list covers every keybinding in the schema, once', () => {
