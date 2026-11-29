@@ -11,10 +11,10 @@ example), so the nested session is part of the gate set.
 
 | gate | command | pass |
 |---|---|---|
-| types | `docker exec -w shell toolbox bash ../tools/tsc_report.sh` | `total: 0` |
-| symbol audit | `python3 ../tools/gir_audit.py shell --canary` | `RESULT: PASS`, canary non-zero |
+| types | `docker exec -w shell toolbox bash shell/tools/tsc_report.sh` | `total: 0` |
+| symbol audit | `python3 shell/tools/gir_audit.py shell --canary` | `RESULT: PASS`, canary non-zero |
 | build + unit tests | `docker exec -w shell toolbox make all` | exit 0, tests pass |
-| shortcut list | `bash ../tools/shortcuts_dump.sh shell/_build` | 4 PASS lines, exit 0 |
+| shortcut list | `bash shell/tools/shortcuts_dump.sh` | 4 PASS lines, exit 0 |
 | nested session | see below | extension ACTIVE, zero pop-shell error lines |
 | live journal | `journalctl --user --since "1 hour ago" \| grep pop-shell@system76.com` | no warning lines |
 
@@ -22,10 +22,11 @@ Nested session (isolated HOME, private bus; the environment must be set before
 `dbus-run-session`, otherwise the settings writer uses the real session HOME):
 
 ```bash
-rm -rf /tmp/popshell-nested && mkdir -p /tmp/popshell-nested/run
+rm -rf /tmp/popshell-nested
+mkdir -p /tmp/popshell-nested/run /tmp/popshell-nested/.local/share/gnome-shell/extensions
 cp -r shell/_build /tmp/popshell-nested/.local/share/gnome-shell/extensions/pop-shell@system76.com
 env HOME=/tmp/popshell-nested XDG_RUNTIME_DIR=/tmp/popshell-nested/run \
-  timeout -s TERM 60 dbus-run-session -- bash tools/nested_test.sh
+  timeout -s TERM 60 dbus-run-session -- bash shell/tools/nested_test.sh
 ```
 
 Exit 124/143 from the timeout is the expected end of the run. For a visible session use
