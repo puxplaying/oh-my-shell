@@ -143,55 +143,58 @@ const ExceptionsPage = GObject.registerClass(class ExceptionsPage extends Adw.Na
 });
 
 function main(): number {
-    const config = new Config.Config();
-    config.reload();
-
     const application = new Adw.Application({ application_id: WM_CLASS_ID });
-    const nav = new Adw.NavigationView();
 
-    const event_handler = (event: Event) => {
-        switch (event.tag) {
-            case 'select':
-                println('SELECT');
-                application.quit();
-                break;
-            case 'switch-page':
-                if (event.page === 'main') {
-                    nav.pop();
-                } else {
-                    nav.push(main_page);
-                }
-                break;
-            case 'toggle-exception':
-                config.toggle_system_exception(event.wmclass, event.wmtitle, !event.enable);
-                println('MODIFIED');
-                break;
-            case 'remove-exception':
-                config.remove_user_exception(event.wmclass, event.wmtitle);
-                println('MODIFIED');
-                break;
-        }
-    };
-
-    const main_page = new MainPage(event_handler);
-    const exceptions_page = new ExceptionsPage(event_handler);
-
-    for (const rule of Config.DEFAULT_FLOAT_RULES) {
-        exceptions_page.add_rule(rule.class, rule.title, !config.rule_disabled(rule), event_handler);
-    }
-
-    for (const rule of config.float) {
-        if (rule.disabled) continue;
-
-        main_page.add_rule(rule.class, rule.title, () =>
-            event_handler({ tag: 'remove-exception', wmclass: rule.class, wmtitle: rule.title }),
-        );
-    }
-
-    nav.add(main_page);
-    nav.add(exceptions_page);
-
+    // GTK is only usable after the application starts, so the whole UI is built on activate
     application.connect('activate', () => {
+        const config = new Config.Config();
+        config.reload();
+
+        const nav = new Adw.NavigationView();
+        let main_page: InstanceType<typeof MainPage>;
+
+        const event_handler = (event: Event) => {
+            switch (event.tag) {
+                case 'select':
+                    println('SELECT');
+                    application.quit();
+                    break;
+                case 'switch-page':
+                    if (event.page === 'main') {
+                        nav.pop();
+                    } else {
+                        nav.push(main_page);
+                    }
+                    break;
+                case 'toggle-exception':
+                    config.toggle_system_exception(event.wmclass, event.wmtitle, !event.enable);
+                    println('MODIFIED');
+                    break;
+                case 'remove-exception':
+                    config.remove_user_exception(event.wmclass, event.wmtitle);
+                    println('MODIFIED');
+                    break;
+            }
+        };
+
+        main_page = new MainPage(event_handler);
+        const exceptions_page = new ExceptionsPage(event_handler);
+
+        for (const rule of Config.DEFAULT_FLOAT_RULES) {
+            exceptions_page.add_rule(rule.class, rule.title, !config.rule_disabled(rule), event_handler);
+        }
+
+        for (const rule of config.float) {
+            if (rule.disabled) continue;
+
+            main_page.add_rule(rule.class, rule.title, () =>
+                event_handler({ tag: 'remove-exception', wmclass: rule.class, wmtitle: rule.title }),
+            );
+        }
+
+        nav.add(main_page);
+        nav.add(exceptions_page);
+
         const window = new Adw.ApplicationWindow({
             application,
             title: TITLE,

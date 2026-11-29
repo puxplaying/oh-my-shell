@@ -11,7 +11,7 @@ import * as focus from './focus.js';
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
-import Gdk from 'gi://Gdk';
+import Gdk from 'gi://Gdk?version=4.0';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';

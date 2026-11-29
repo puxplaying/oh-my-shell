@@ -1,7 +1,7 @@
 import type { Ext } from './extension.js';
 
 import Clutter from 'gi://Clutter';
-import Gdk from 'gi://Gdk';
+import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 
@@ -14,7 +14,6 @@ import {
 import { Button } from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import GLib from 'gi://GLib';
 import { get_current_path } from './paths.js';
-import { show_shortcuts } from './shortcuts_window.js';
 // import * as Settings from './settings.js';
 
 export class Indicator {
@@ -144,7 +143,8 @@ function shortcuts(menu: any): any {
     let item = new PopupMenuItem(_('Keyboard Shortcuts'));
     item.connect('activate', () => {
         menu.close();
-        show_shortcuts();
+        const path = get_current_path() + '/shortcuts/main.js';
+        GLib.spawn_command_line_async(`gjs --module ${path}`);
     });
 
     item.label.get_clutter_text().set_margin_left(12);

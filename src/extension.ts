@@ -1645,6 +1645,10 @@ export class Ext extends Ecs.System<ExtEvent> {
             const entity = win.entity;
             // recorded, so disable() disconnects it before the actor can be torn down
             this.connect(actor, 'destroy', () => {
+                // the actor and its window object are gone by now; their ids must not be touched
+                this.signals.delete(actor);
+                this.signals.delete(win.meta);
+
                 if (win && win.border) {
                     win.border.destroy();
                     win.border = null;

@@ -4,6 +4,6 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 const dir = GLib.getenv('EXT_DIR');
-const mod = await import(`file://${dir}/shortcuts_window.js`);
+const mod = await import(`file://${dir}/shortcut_table.js`);
 const settings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.pop-shell' });
-print(mod.print_shortcuts(settings));
+print(mod.format_table(settings));

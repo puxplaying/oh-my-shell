@@ -4,7 +4,7 @@
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dir="${1:-$root/_build}"
-[ -f "$dir/shortcuts_window.js" ] || { echo "no built extension in $dir" >&2; exit 1; }
+[ -f "$dir/shortcut_table.js" ] || { echo "no built extension in $dir" >&2; exit 1; }
 
 dump="$(EXT_DIR="$dir" timeout 30 gjs -m "$root/tools/shortcuts_dump.js" 2>&1)" || {
     echo "FAIL: gjs could not load the module" >&2; echo "$dump" | head -5 >&2; exit 1;

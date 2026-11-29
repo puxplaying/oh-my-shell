@@ -14,7 +14,8 @@ example), so the nested session is part of the gate set.
 | types | `docker exec -w shell toolbox bash shell/tools/tsc_report.sh` | `total: 0` |
 | symbol audit | `python3 shell/tools/gir_audit.py shell --canary` | `RESULT: PASS`, canary non-zero |
 | build + unit tests | `docker exec -w shell toolbox make all` | exit 0, tests pass |
-| shortcut list | `bash shell/tools/shortcuts_dump.sh` | 4 PASS lines, exit 0 |
+| shortcut list | `bash tools/shortcuts_dump.sh` | 4 PASS lines, exit 0 |
+| dialogs headless | `bash tools/dialog_smoke.sh` | 3 PASS lines, exit 0 |
 | nested session | see below | extension ACTIVE, zero pop-shell error lines |
 | live journal | `journalctl --user --since "1 hour ago" \| grep pop-shell@system76.com` | no warning lines |
 
