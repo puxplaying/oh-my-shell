@@ -1,0 +1,75 @@
+# Maintainer: Georg Wagner <puxplaying at gmail dot com>
+pkgname=gnome-shell-extension-oh-my-shell-git
+pkgver=1.2.0.r355.g648b685
+pkgrel=1
+pkgdesc="Keyboard-driven tiling and stacking for GNOME Shell (hard fork of pop-os/shell, GNOME 51+)"
+arch=('any')
+# no binaries here, so nothing to strip and no debug split package
+options=('!debug' '!strip')
+url="https://github.com/puxplaying/oh-my-shell"
+license=('GPL-3.0-or-later')
+depends=(
+  'gnome-shell'
+)
+makedepends=(
+  'git'
+  'nodejs'
+  'npm'
+)
+optdepends=(
+  'gnome-control-center: keybinding categories'
+  'gnome-shell-extensions: for the Native Window Placement extension'
+)
+# The extension keeps the UUID pop-shell@system76.com, so it cannot coexist with any package
+# that installs that directory: the original pop-shell packages and both of their -git forms.
+provides=('gnome-shell-extension-pop-shell')
+conflicts=('gnome-shell-extension-pop-shell' 'gnome-shell-extension-pop-shell-git')
+# Built from the published fork; pkgver() needs its tags for git describe.
+# For an unpushed working tree use ../refresh-src.sh with _checkout='shell-src'.
+_checkout='oh-my-shell'
+source=('git+https://github.com/puxplaying/oh-my-shell#branch=main'
+        '50_org.gnome.desktop.wm.keybindings.pop-shell.gschema.override'
+        '50_org.gnome.mutter.pop-shell.gschema.override'
+        '50_org.gnome.mutter.wayland.pop-shell.gschema.override'
+        '50_org.gnome.settings-daemon.plugins.media-keys.pop-shell.gschema.override'
+        '50_org.gnome.shell.pop-shell.gschema.override')
+sha256sums=('SKIP'
+            '6801f3e12a539167a0c2b64c7deccc1726b51e681b0bc932e8a5f628f86e69df'
+            'fcddff7a7689ea0f9ac3d983d224d347e093d5eda1c7c1d875133248f8b812c0'
+            'd3a4ac86303c9065fd76dace64283573079c3bdce4b9a2ca18be5f103eb6fd4c'
+            '77f854c2f4509ed83d3d99a40018914f031f61f945e1acbf527fcc65adb5f252'
+            '7ff2812d449479aabefd46efb4c8598d423c6583ca15bcfb928c19cc1e1cd555')
+
+pkgver() {
+  cd "$_checkout"
+  git describe --long --tags --abbrev=7 | sed 's/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+prepare() {
+  cd "$_checkout"
+  npm ci --no-audit --no-fund
+}
+
+build() {
+  cd "$_checkout"
+  make all
+}
+
+package() {
+  cd "$_checkout"
+  make DESTDIR="$pkgdir" install
+
+  # install the schema file
+  install -Dm644 schemas/org.gnome.shell.extensions.pop-shell.gschema.xml -t \
+    "$pkgdir/usr/share/glib-2.0/schemas/"
+
+  # install the gnome-control-center keybindings
+  install -Dm644 keybindings/*.xml -t \
+    "$pkgdir/usr/share/gnome-control-center/keybindings/"
+
+  # install the schema override files
+  install -Dm644 "$srcdir"/*.pop-shell.gschema.override -t \
+    "$pkgdir/usr/share/glib-2.0/schemas/"
+
+  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
