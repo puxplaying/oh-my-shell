@@ -6,3 +6,6 @@ schemas/gschemas.compiled
 .vscode
 node_modules
 tsconfig.tsbuildinfo
+.nested/
+
+*.pkg.tar.zst

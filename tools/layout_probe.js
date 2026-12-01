@@ -16,7 +16,7 @@ const { sections } = await import(`file://${dir}/shortcut_table.js`);
 const settings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.pop-shell' });
 const all = sections(settings);
 
-const application = new Adw.Application({ application_id: 'dev.geggo.popshell.layout_probe' });
+const application = new Adw.Application({ application_id: 'dev.geggo.ohmyshell.layout_probe' });
 
 /** What the text of a label needs on one line, with the width caps lifted. */
 function needed_width(label) {
@@ -61,7 +61,7 @@ function measure_page(window, labels, actions, rows, title, done) {
             return tries <= 40;
         }
 
-        // what the two texts need, measured with the font the window actually uses
+        // the width each text needs in the window's own font
         const needs = rows.map((row, i) => ({
             title: labels[i].create_pango_layout(row.label).get_pixel_size()[0],
             value: labels[i].create_pango_layout(row.value || 'not assigned').get_pixel_size()[0],

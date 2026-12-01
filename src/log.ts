@@ -18,7 +18,7 @@ function log_level(): number {
 }
 
 function log(text: string) {
-    console.log(`pop-shell: ${text}`);
+    console.log(`oh-my-shell: ${text}`);
 }
 
 export function error(text: string) {

@@ -1,5 +1,5 @@
 {
-    "name": "pop-shell",
+    "name": "oh-my-shell",
     "private": true,
     "type": "module",
     "scripts": {

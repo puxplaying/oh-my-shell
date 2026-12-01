@@ -1,4 +1,4 @@
-# Pop Shell
+# Oh My Shell
 
 Keyboard-driven tiling and stacking for GNOME Shell, implemented as a shell extension.
 Windows are arranged by algorithms instead of manual dragging: automatic tiling, stacks
@@ -11,6 +11,10 @@ receiving commits on 2026-03-31 (`7898b65`, GNOME 50). The fork lives on branch 
 keeps the UUID `pop-shell@system76.com` and the schema
 `org.gnome.shell.extensions.pop-shell` so existing settings carry over, and supports
 GNOME **51 and newer** only (X11 paths and older-shell compatibility were removed).
+
+The project name is Oh My Shell. The UUID, the settings schema, the D-Bus interface, the CSS
+style classes and the icon file names keep the old spelling on purpose: renaming them would drop
+existing user settings and break the programs that talk to the extension over D-Bus.
 
 ## Requirements
 
@@ -63,8 +67,8 @@ Direction keys are `Left/h`, `Down/j`, `Up/k`, `Right/l` (also on the numpad).
 | Move window to another monitor | `Super` + `Shift` + `Left/Right` |
 
 Defaults live in `schemas/org.gnome.shell.extensions.pop-shell.gschema.xml` and appear in
-the keyboard panels of GNOME Settings through the category files in `keybindings/`. The pop
-shell button in the top bar has a "Keyboard Shortcuts" entry that lists the current binding of
+the keyboard panels of GNOME Settings through the category files in `keybindings/`. The
+extension's button in the top bar has a "Keyboard Shortcuts" entry that lists the current binding of
 every action, including the ones you changed yourself; bindings that share their modifiers are
 shown on one line, for example `Ctrl + Super: Down, Num Down, j`.
 
@@ -77,7 +81,7 @@ active hint, border radius, gaps. Preferences window:
 `gnome-extensions prefs pop-shell@system76.com`.
 
 Starting applications is left to GNOME's own overview and app grid; this fork dropped the
-pop-launcher overlay.
+upstream launcher overlay.
 
 ## Testing
 
@@ -86,9 +90,9 @@ the functional checklist.
 
 ## Packaging
 
-Arch: `gnome-shell-extension-pop-shell-rebase-git` (AUR-style package built from this
-repository). Fedora, openSUSE and Gentoo packages of the original project are unaffected
-by this fork.
+Arch: `packaging/gnome-shell-extension-oh-my-shell-git` in this repository, built with
+`makepkg`. Fedora, openSUSE and Gentoo packages of the original project are
+unaffected by this fork and untested.
 
 ## License
 

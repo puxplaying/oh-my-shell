@@ -25,7 +25,7 @@ export function build_shortcuts_ui(application: Adw.Application, settings: Gio.S
 
     const window = new Adw.PreferencesWindow({
         application,
-        title: 'Pop Shell Keyboard Shortcuts',
+        title: 'Oh My Shell Keyboard Shortcuts',
         search_enabled: true,
         // wide enough that the longest description and the longest value fit side by side
         default_width: 1040,

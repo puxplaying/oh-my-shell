@@ -17,8 +17,7 @@ from pathlib import Path
 GIR_DIR = Path("/tmp/gir51")
 CORE = "{http://www.gtk.org/introspection/core/1.0}"
 
-# Symbols that GJS adds on the JavaScript side; verified against the gjs resources
-# on this machine (/usr/lib/libgjs.so: modules/core/overrides/Gio.js).
+# symbols GJS adds on the JavaScript side, from modules/core/overrides/Gio.js in libgjs
 GJS_HELPERS = {
     "Gio.DBus",
     "Gio.DBusExportedObject",
